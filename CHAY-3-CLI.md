@@ -2,40 +2,38 @@
 
 Mở một terminal cho mỗi vai. **A** làm chủ hợp đồng, backend, tích hợp và bản phát hành. **B** xây mô hình, dữ liệu và phép đo. **C** làm giao diện người gửi, bàn xử lý ca và bằng chứng trải nghiệm. Cả ba đọc [kế hoạch sản phẩm](KE-HOACH.md). Trưởng nhóm quyết định phạm vi, giữ tập kiểm tra mù, làm việc với người thử, duyệt quyền triển khai và nộp bài.
 
-| Vai | Thư mục làm việc dự kiến | Nhánh | Prompt mở đầu |
+| Vai và lane đã cấu hình | Thư mục làm việc | Nhánh | Prompt mở đầu |
 |---|---|---|---|
-| A · tích hợp | `D:\Momo contest` | `main` | [A · Nền tảng và phát hành](vai/A.md) |
-| B · AI | `D:\Momo contest-ai` | `role/ai` | [B · AI và dữ liệu](vai/B.md) |
-| C · sản phẩm | `D:\Momo contest-web` | `role/web` | [C · Trải nghiệm và kiểm thử](vai/C.md) |
+| A · business-01 | `D:\Momo contest` | `main` | [A · Nền tảng và phát hành](vai/A.md) |
+| B · business-02 | `D:\Momo contest-ai` | `role/ai` | [B · AI và dữ liệu](vai/B.md) |
+| C · business-03 | `D:\Momo contest-web` | `role/web` | [C · Trải nghiệm và kiểm thử](vai/C.md) |
 
-## Khởi động lần đầu trên Windows
+## Khởi động trên máy Windows đã cấu hình
 
-Bộ bàn giao hiện có kế hoạch và vai. Các lệnh dưới đây dành cho lúc đội **bắt đầu triển khai sản phẩm**. Script chỉ mở đúng vai được gọi. Mỗi vai có thư mục đăng nhập Codex riêng dưới Local AppData của người dùng Windows. Trạng thái đăng nhập của dự án nằm ngoài ZIP mã nguồn. Nếu tổ chức quản lý kho credential hoặc mỗi thành viên dùng máy riêng, dùng mục “Máy riêng” bên dưới.
+Ba script `business-01.cmd`, `business-02.cmd` và `business-03.cmd` sẵn có của người dùng được thiết kế để đăng nhập. Chúng dùng các hồ sơ `%USERPROFILE%\.codex-accounts\business-01` đến `business-03`. Trình khởi động dự án dùng trực tiếp đúng ba hồ sơ đó. Tại lần kiểm tra ngày 28/11/2026, CLI báo cả ba đã đăng nhập qua ChatGPT, API tài khoản trả ba danh tính khác nhau thuộc loại `team` và máy chủ trả được hạn mức của từng lane. Các giá trị hạn mức thay đổi theo thời điểm.
+
+Lane 01 có cấu hình riêng chọn `gpt-6.2-sol`. Máy chủ từ chối lượt chạy bằng model đó với mã `model_not_in_accessible_catalog`. Trình khởi động dự án truyền `-m gpt-6-astra -c service_tier=fast` cho cả ba vai. Tùy chọn áp dụng cho tiến trình được mở, giữ nguyên cấu hình cá nhân. Ngày 28/11/2026, mỗi vai đã trả đúng `LANE_OK` qua một lượt suy luận thật bằng trình khởi động này. CLI hiển thị model `gpt-6-astra`. [Hướng dẫn xác thực](https://developers.openai.com/codex/auth) · [Fast trong Codex CLI](https://developers.openai.com/codex/speed)
 
 **1. Kiểm tra ba nhánh.** Tại máy của dự án, chạy `git worktree list` trong `D:\Momo contest`. Nếu đã thấy đủ ba đường dẫn trong bảng, đi thẳng đến bước 2. Khối lệnh dưới đây dùng để dựng lại từ đầu trên một thư mục kế hoạch mới với hai đường dẫn worktree còn trống. Git cần tên và email tác giả hợp lệ. [Git worktree](https://git-scm.com/docs/git-worktree)
 
 ```powershell
 Set-Location 'D:\Momo contest'
 git init -b main
-git add -- KE-HOACH.md CHAY-3-CLI.md bat-dau.ps1 vai
+git add -- KE-HOACH.md KHAO-SAT-QUOC-TE.md CHAY-3-CLI.md bat-dau.ps1 vai
 git commit -m "Add contest plan and CLI roles"
 git worktree add -b role/ai '..\Momo contest-ai' main
 git worktree add -b role/web '..\Momo contest-web' main
 git worktree list
 ```
 
-**2. Mở ba terminal PowerShell và chọn đúng tài khoản Business.** Trong mỗi terminal, vào `D:\Momo contest`. Chạy dòng tương ứng với vai. Lần đầu mỗi thành viên thực hiện đăng nhập qua trình duyệt bằng tài khoản mình được cấp. Nếu trình duyệt đã chọn tài khoản khác, chọn đúng tài khoản khi đăng nhập. Script tạo hồ sơ riêng và kiểm tra trạng thái trước khi chạy. Ba cửa sổ terminal mở mặc định dưới cùng một người dùng Windows có thể dùng chung thông tin đăng nhập Codex nếu bỏ qua bước tách hồ sơ. [Xác thực Codex](https://developers.openai.com/codex/auth)
+**2. Kiểm tra khi cần.** Lệnh thứ nhất kiểm tra cả ba nhánh, prompt và đăng nhập hiện tại. Lệnh thứ hai gửi một yêu cầu ngắn đến model bằng đúng cấu hình thi, thích hợp để kiểm tra lại sau khi danh mục model hoặc quyền thay đổi. Khi một lane cần xác thực lại, chỉ chạy `-DangNhap` cho riêng vai đó.
 
 ```powershell
-# Terminal A
-.\bat-dau.ps1 -Vai A -DangNhap
-# Terminal B
-.\bat-dau.ps1 -Vai B -DangNhap
-# Terminal C
-.\bat-dau.ps1 -Vai C -DangNhap
+foreach ($vaiThi in 'A','B','C') { .\bat-dau.ps1 -Vai $vaiThi -KiemTra }
+.\bat-dau.ps1 -Vai A -ThuKetNoi
 ```
 
-**3. Bắt đầu vai.** Mỗi terminal chạy đúng một dòng dưới đây. Script mở Codex ở worktree phù hợp. Trong giao diện CLI, dùng `/status` để đối chiếu phiên và tài khoản nếu giao diện hiển thị. Kiểm tra tốc độ đang chọn trước khi dùng `/fast`, vì nhập lại khi Fast đã bật sẽ chuyển về Standard. Có thể kiểm tra tính sẵn sàng của đường dẫn, nhánh và prompt trước bằng `.\bat-dau.ps1 -Vai B -KiemTra`. Chế độ kiểm tra không cần đăng nhập. [Fast trong Codex CLI](https://developers.openai.com/codex/speed) · [Các lệnh trong CLI](https://developers.openai.com/codex/cli/slash-commands)
+**3. Bắt đầu làm sản phẩm.** Mở ba terminal PowerShell tại `D:\Momo contest` và chạy một dòng cho mỗi terminal. Mỗi vai sẽ đọc đặc tả, [khảo sát quốc tế](KHAO-SAT-QUOC-TE.md) và ticket mở đầu trên đúng nhánh. Dùng `/status` để xem phiên hiện tại. [Các lệnh trong CLI](https://developers.openai.com/codex/cli/slash-commands)
 
 ```powershell
 # Terminal A

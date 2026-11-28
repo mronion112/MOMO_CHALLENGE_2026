@@ -8,6 +8,8 @@
 
 ## 1. Khảo sát và hệ quả đối với sản phẩm
 
+**Điểm nhóm cần chứng minh sau khi khảo sát quốc tế.** Adyen đã cho thử luật trên dữ liệu lịch sử và Stripe có hàng chờ ưu tiên. Với Nhịp An, hãy trình diễn hai phiên chuyển tiền tiếng Việt có cùng người nhận mới và dải tiền, theo dõi từ thao tác → câu hỏi → lựa chọn của người gửi → sổ cái → đánh giá của chuyên viên. Báo cả ca chính đáng bị gián đoạn và ca bị dẫn dụ mà mô hình bỏ sót. Phép thử chính sách chỉ ước tính hành động mà phần mềm sẽ đề nghị. [Adyen](https://docs.adyen.com/risk-management/configure-your-risk-profile/custom-rules/) · [Stripe](https://docs.stripe.com/radar/transaction-reviews) · [Khảo sát quốc tế và bốn nghiên cứu](KHAO-SAT-QUOC-TE.md)
+
 | Phát hiện | Bằng chứng và giới hạn | Quyết định cho đội |
 |---|---|---|
 | Người dùng có thể tự xác nhận một lệnh chuyển tiền do bị dẫn dụ | Báo cáo EBA–ECB cho thấy việc thao túng người trả tiền chiếm 74% **giá trị chuyển khoản gian lận** trong phạm vi báo cáo năm 2024. Đây là số liệu châu Âu. Ở Việt Nam, Bộ Công an đã ghi nhận trường hợp giả danh công an yêu cầu chuyển tiền để “bảo vệ” tài khoản. [EBA–ECB, tr. 19](https://www.eba.europa.eu/sites/default/files/2025-12/1709846a-84d9-47cf-86a0-b155efb34d66/EBA%20and%20ECB%20Report%20on%20Payment%20Fraud.pdf) · [Ca tại Cao Bằng](https://bocongan.gov.vn/bai-viet/kip-thoi-ngan-chan-vu-gia-danh-cong-an-lua-120-trieu-dong-1784555894) | Chọn một tình huống dễ hiểu trong 20 giây đầu video. Người gửi là chính chủ và đang được yêu cầu chuyển cho người mới. |
@@ -108,6 +110,8 @@ Mốc chốt hợp đồng là commit đầu của A. Gói `contracts/` định 
 **Điểm quyết định 20:00 ngày 30/11.** Nếu tập mù ủng hộ cách hỏi thích ứng, dùng nó trong ví thử và công bố số liệu giới hạn ở thử nghiệm. Nếu AI thêm cảnh báo nhầm quá mục tiêu hoặc chưa đủ người thử, giữ chính sách ngữ cảnh cho ví, chạy mô hình ở chế độ quan sát. Khi đó **sản phẩm chính là công cụ AI xếp và đối chiếu ca cho chuyên viên**, vẫn nhận được phiên mới qua API. Giao diện phải ghi rõ chính sách nào đang can thiệp và chính sách nào chỉ được thử lại. Nếu cả việc ưu tiên ca cũng chưa giúp người thử, công bố giới hạn đó, giữ chức năng so sánh và trình bày kết quả thí điểm trung thực.
 
 ## 6. Lịch giao việc đến khi nộp
+
+**Phép thử bổ sung cho mốc 30/11.** Trước khi mở nhãn của 16 phiên thử mù dự kiến, chốt ba lượt duyệt, cùng thứ tự phá hòa độc lập với nhãn và cùng tập phiên cho hai cách xếp. B báo số ca cần kiểm chứng trong ba ca đầu và mã ca được đưa lên/bị đẩy xuống. C ghi riêng giao dịch hợp lệ bị hỏi thêm, hoàn tất và bỏ dở. A phân biệt hành động thật với đề xuất từ bản chạy lại. Thêm một cặp đầu vào giống hệt nhưng khác ý định để kiểm tra rò nhãn và cho thấy giới hạn quan sát. [Giao thức và các ca kiểm chứng](KHAO-SAT-QUOC-TE.md)
 
 Giờ trong bảng là GMT+7. Đêm 28/11 chỉ cần một lượt khởi động 45–60 phút. Nếu đã muộn, chuyển phần chưa xong sang 08:00 ngày 29/11. Các việc cần người thật được tách khỏi việc CLI có thể tiếp tục làm.
 

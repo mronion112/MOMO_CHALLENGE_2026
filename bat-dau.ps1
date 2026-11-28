@@ -8,16 +8,24 @@ param(
     [switch] $DangNhap,
 
     [Parameter(ParameterSetName = 'Check')]
-    [switch] $KiemTra
+    [switch] $KiemTra,
+
+    [Parameter(ParameterSetName = 'Probe')]
+    [switch] $ThuKetNoi
 )
 
 $ErrorActionPreference = 'Stop'
 $roleName = $Vai.ToUpperInvariant()
-$mainRoot = Get-Item -LiteralPath $PSScriptRoot
+$gitPath = (Get-Command git.exe -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
+$commonDir = & $gitPath -C $PSScriptRoot rev-parse --path-format=absolute --git-common-dir
+if ($LASTEXITCODE -ne 0 -or -not $commonDir) {
+    throw 'Run this script from the contest repository. See CHAY-3-CLI.md.'
+}
+$mainRoot = (Get-Item -Force -LiteralPath $commonDir).Parent
 $roles = @{
-    A = @{ Directory = $mainRoot.FullName; Branch = 'main' }
-    B = @{ Directory = (Join-Path $mainRoot.Parent.FullName ($mainRoot.Name + '-ai')); Branch = 'role/ai' }
-    C = @{ Directory = (Join-Path $mainRoot.Parent.FullName ($mainRoot.Name + '-web')); Branch = 'role/web' }
+    A = @{ Lane = 'business-01'; Directory = $mainRoot.FullName; Branch = 'main' }
+    B = @{ Lane = 'business-02'; Directory = (Join-Path $mainRoot.Parent.FullName ($mainRoot.Name + '-ai')); Branch = 'role/ai' }
+    C = @{ Lane = 'business-03'; Directory = (Join-Path $mainRoot.Parent.FullName ($mainRoot.Name + '-web')); Branch = 'role/web' }
 }
 $role = $roles[$roleName]
 $cliPath = (Get-Command codex.cmd -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
@@ -27,7 +35,6 @@ if (-not $DangNhap) {
     if (-not (Test-Path -LiteralPath (Join-Path $role.Directory $rolePrompt) -PathType Leaf)) {
         throw "Missing $rolePrompt in $($role.Directory). Complete the Git setup in CHAY-3-CLI.md first."
     }
-    $gitPath = (Get-Command git.exe -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
     $gitRoot = & $gitPath -C $role.Directory rev-parse --show-toplevel
     if ($LASTEXITCODE -ne 0 -or -not $gitRoot) {
         throw "No Git worktree at $($role.Directory). See CHAY-3-CLI.md."
@@ -39,18 +46,12 @@ if (-not $DangNhap) {
     }
 }
 
-if ($KiemTra) {
-    Write-Output "OK | $roleName | $($role.Branch) | $($role.Directory) | $rolePrompt"
-    return
+$accountRoot = Join-Path ([Environment]::GetFolderPath('UserProfile')) '.codex-accounts'
+$roleProfile = Join-Path $accountRoot $role.Lane
+if (-not (Test-Path -LiteralPath $roleProfile -PathType Container)) {
+    throw "Missing configured lane: $roleProfile. See CHAY-3-CLI.md."
 }
-
-$localData = [Environment]::GetFolderPath('LocalApplicationData')
-$roleProfile = Join-Path $localData "MoMoContest-Codex\$roleName"
-[IO.Directory]::CreateDirectory($roleProfile) | Out-Null
-$roleConfig = Join-Path $roleProfile 'config.toml'
-if (-not (Test-Path -LiteralPath $roleConfig)) {
-    [IO.File]::WriteAllText($roleConfig, 'cli_auth_credentials_store = "file"')
-}
+$modelArgs = @('-m', 'gpt-6-astra', '-c', 'service_tier=fast')
 
 # Give only the child CLI this role's Codex home. Restore the calling shell.
 $previousCodexHome = [Environment]::GetEnvironmentVariable('CODEX_HOME', 'Process')
@@ -64,11 +65,24 @@ try {
 
     & $cliPath login status
     if ($LASTEXITCODE -ne 0) {
-        throw "Sign in once with .\bat-dau.ps1 -Vai $roleName -DangNhap."
+        throw "Login unavailable for $($role.Lane). Use -DangNhap to renew this lane if needed."
     }
-    $task = "Read KE-HOACH.md, CHAY-3-CLI.md and $rolePrompt. Start the first ticket for role $roleName. Report in Vietnamese."
-    & $cliPath -C $role.Directory $task
+    if ($KiemTra) {
+        Write-Output "OK | $($role.Lane) | $roleName | $($role.Branch) | $($role.Directory) | $rolePrompt"
+        return
+    }
+    if ($ThuKetNoi) {
+        & $cliPath exec @modelArgs -C $role.Directory --ephemeral -s read-only 'Connection check. Reply only LANE_OK. Use no tools.'
+        if ($LASTEXITCODE -ne 0) { throw "Inference check failed for $($role.Lane)." }
+        return
+    }
+    $task = "Read KE-HOACH.md, KHAO-SAT-QUOC-TE.md, CHAY-3-CLI.md and $rolePrompt. Start the first ticket for role $roleName. Report in Vietnamese."
+    & $cliPath @modelArgs -C $role.Directory $task
     if ($LASTEXITCODE -ne 0) { throw "Codex exited with status $LASTEXITCODE." }
 } finally {
-    [Environment]::SetEnvironmentVariable('CODEX_HOME', $previousCodexHome, 'Process')
+    if ($null -eq $previousCodexHome) {
+        Remove-Item -LiteralPath Env:\CODEX_HOME
+    } else {
+        [Environment]::SetEnvironmentVariable('CODEX_HOME', $previousCodexHome, 'Process')
+    }
 }
