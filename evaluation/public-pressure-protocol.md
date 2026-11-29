@@ -12,3 +12,5 @@
 
 **Chỉ số.** Báo AUROC, TP/FP/TN/FN, recall trên STRESS, tỷ lệ hỏi nhầm trên CALM và khoảng bootstrap 95% lấy lại mẫu theo người (2.000 lượt, seed 20261129). Đối chiếu thêm thứ hạng điểm STRESS so với CALM trong từng cặp có cùng ID người và ID bài gõ; hòa tính 0,5. Giữ kết quả yếu hoặc âm. Phạm vi suy luận chỉ gồm bài gõ trong thí nghiệm gốc. Dữ liệu chuyển tiền, thời gian màn hình ví bị ẩn và nhãn lừa đảo nằm ngoài bộ này.
 
+
+Quy tắc kiểm tra chất lượng bổ sung trước khi có điểm test: loại và đếm riêng tệp nếu ID người hoặc bài gõ trong đoạn quan sát lệch với tên tệp, hoặc nếu đoạn này lỗi định dạng. Ví dụ phát hiện trong tập train: CALM_30_4.csv chuyển từ bài 4 sang bài 5 ở mẫu thứ 151.
