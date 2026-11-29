@@ -57,6 +57,9 @@
   }
   function controls() {
     const locked = state.busy || state.uncertain || !!state.pending;
+    $('analyst-workspace-button').disabled = state.busy;
+    $('customer-workspace-button').disabled = state.busy;
+    for (const button of $('cases-body').querySelectorAll('[data-action="open-case"]')) button.disabled = state.busy;
     $('review-button').disabled = !state.workspace || locked || !!state.transfer;
     $('confirm-transfer').disabled = locked || !state.transfer || !['draft', 'verify'].includes(state.transfer.status);
     $('verify-transfer').disabled = locked || !canRespond();
@@ -207,6 +210,7 @@
       const button = fragment.querySelector('[data-action="open-case"]'); button.setAttribute('aria-label', `Xem ca ${c.id}`); button.addEventListener('click', () => run(() => openCase(c.id)));
       body.append(fragment);
     }
+    controls();
   }
   function clearComparison() {
     for (const letter of ['a', 'b']) { put(`policy-${letter}-action`, 'Chưa có kết quả'); put(`policy-${letter}-reason`, missing); put(`policy-${letter}-version`, 'Phiên bản chưa tải'); }
@@ -325,6 +329,16 @@
   }
   function selectRecipient(type) {
     state.recipient = type;
+    const demo = {
+      friend: ['0000000101', 'Minh An · người thân'],
+      tuition: ['0000000202', 'Trường An Minh · học phí'],
+      new: ['0000000303', 'Người nhận thử']
+    }[type];
+    if (demo) {
+      $('recipient-bank').value = 'Ngân hàng mô phỏng';
+      $('recipient-account').value = demo[0];
+      $('recipient-name').value = demo[1];
+    }
     for (const button of document.querySelectorAll('.recipient-choice')) button.setAttribute('aria-pressed', String((button.dataset.recipientType === 'family' ? 'friend' : button.dataset.recipientType) === type));
   }
   function previewAmount() {
@@ -411,6 +425,8 @@
   // v1 has no processing status, saved identity endpoint, or separate user-label field.
   $('case-filter').querySelector('option[value="processing"]')?.remove();
   $('transfer-form').noValidate = true;
+  selectRecipient('new');
+  put('recipient-name-hint', 'Đã điền thông tin hư cấu để bạn thử. Không cần nhập tài khoản thật.');
   $('transfer-form').addEventListener('submit', e => { e.preventDefault(); run(createTransfer); });
   $('false-positive-form').addEventListener('submit', e => { e.preventDefault(); run(recordReview); });
   $('telemetry-consent').addEventListener('change', consentChanged);

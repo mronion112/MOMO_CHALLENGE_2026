@@ -12,3 +12,4 @@
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
 @media(forced-colors:active){.recipient-choice[aria-pressed=true],.workspace-switch button[aria-pressed=true]{outline:2px solid Highlight}.status,.balance-card,.editorial-card{border:1px solid CanvasText}.button{border:1px solid ButtonText}}
 @media print{body{background:white}.site-header,.workspace-switch,.support-column,.site-footer,.form-actions,.action-stack,.comparison-header .button,.feedback-form,.skip-link{display:none}.page-shell{max-width:none;padding:0}.surface{box-shadow:none;break-inside:avoid}.intro,.transfer-layout,.analyst-detail-grid{display:block}.balance-card{margin:20px 0}.table-scroll{overflow:visible}table{min-width:0}.case-detail{margin-top:20px}}
+.table-scroll{position:relative}.sr-only{left:0;top:0;clip-path:inset(50%)}
