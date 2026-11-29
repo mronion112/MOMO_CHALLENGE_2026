@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#342438">
+  <meta name="color-scheme" content="light">
+  <title>Nhịp An — Chuyển tiền, thêm một nhịp kiểm tra</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <!-- Integration contract for /app.js (API paths and payloads belong to coordinator A).
+    No external assets, embedded scripts, seeded decisions, fabricated balances or metrics.
+    Bootstrap: establish an isolated customer session through the same-origin API; render
+    balance/session identifiers from its response; enable review-button when ready.
+    Workspace buttons toggle hidden on customer-workspace / analyst-workspace and update
+    aria-pressed. On switch, focus the destination heading. Analyst data requires server access.
+    recipient-choice buttons select a recipient TYPE, never a scenario/action. Fill saved
+    recipient identities only from API data; aria-pressed tracks selection. Keep recipient
+    fields editable and validate bank/account/name and integer VND limits from the contract.
+    amount-preset buttons set amount without submitting. Format amount in amount-preview.
+    transfer-form submit: native validity + inline errors, focus first invalid input. Snapshot
+    transaction inputs and request a server review. Use one idempotency key per transaction;
+    disable repeat submission while pending. Never infer policy decisions in the client.
+    review-panel: render server review, reasons and permitted actions with textContent.
+    confirm-transfer is enabled only for an allowed server action. Editing invalidates review.
+    stop-transfer and review-stop remain available while a transfer can be stopped. A local
+    stop intent must not be displayed as a confirmed cancellation until API acknowledgement.
+    verify-transfer requests a hold; edit-recipient returns focus to recipient-account.
+    completion/status UI distinguishes held/cancelled/processing/completed, using API status.
+    Consent is optional and off by default. Baseline transfer remains usable when declined.
+    Before enabling capture, explain the exact aggregate fields agreed with A/B. Suggested
+    DOM slots below are presentation hooks, not a declaration of the API schema. While consent
+    is true, use performance.now() and visibilitychange to split visible and hidden intervals;
+    count recipient edits and review returns, without recording keystrokes, account contents,
+    other applications or browsing. On revocation stop observers, clear unsent aggregates,
+    and send no further telemetry. Never reconstruct elapsed time from Date.now() on reload.
+    Persist only recovery identifiers needed by the contract; reconcile server state on reload.
+    fetch errors reveal network-alert, preserve inputs and recovery IDs; retry-sync reconciles
+    status before retrying mutations. No mock decisions in online mode. Explicit fixture mode
+    may render supplied responses with environment-label='Dữ liệu mẫu · Không kết nối API'.
+    Load cases via refresh-cases; render case-row-template, with source label and stable case ID.
+    Clicking a case opens case-detail, showing exactly that transaction and server evidence.
+    Compare policies using compare-policies, and record labels/false positives via server actions.
+    Missing evidence/results remain 'Chưa có dữ liệu'; never synthesize scores or outcomes.
+    Announce asynchronous changes in app-announcement; errors in network-alert/form-error.
+  -->
+  <a class="skip-link" href="#main">Đến nội dung chính</a>
+  <header class="site-header">
+    <a class="brand" href="/" aria-label="Nhịp An — Trang chủ"><span class="brand-mark" aria-hidden="true">n<span>·</span></span><span>Nhịp An<small>Mỗi giao dịch, một nhịp an tâm</small></span></a>
+    <nav class="workspace-switch" aria-label="Không gian làm việc">
+      <button id="customer-workspace-button" type="button" aria-pressed="true" aria-controls="customer-workspace">Người chuyển tiền</button>
+      <button id="analyst-workspace-button" type="button" aria-pressed="false" aria-controls="analyst-workspace">Bàn chuyên viên</button>
+    </nav>
+    <span class="environment-label" id="environment-label">Bản thử nghiệm · Tiền mô phỏng</span>
+  </header>
+
+  <main id="main" class="page-shell">
+    <div id="app-announcement" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
+    <div id="network-alert" class="notice notice-warning" role="alert" hidden>
+      <div><strong>Chưa thể xác nhận với hệ thống.</strong><p id="network-error-message">Giữ nguyên thông tin và kiểm tra trạng thái trước khi gửi lại.</p></div>
+      <button id="retry-sync" type="button" class="button button-secondary">Kiểm tra kết nối & trạng thái</button>
+    </div>
+    <noscript><div class="notice notice-warning">Bạn cần bật JavaScript để tạo giao dịch thử và xem trạng thái từ hệ thống.</div></noscript>
+
+    <section id="customer-workspace" aria-labelledby="customer-heading">
+      <div class="intro">
+        <div><p class="eyebrow">KHÔNG GIAN CỦA BẠN</p><h1 id="customer-heading" tabindex="-1">Chuyển tiền.<br><em>Chậm một nhịp, chắc một bước.</em></h1><p class="intro-copy">Chọn người nhận, nhập số tiền và xem lại trước khi xác nhận. Bạn luôn có thể dừng để tự kiểm tra.</p></div>
+        <aside class="balance-card" aria-labelledby="balance-title"><span class="mini-label" id="balance-title">SỐ DƯ THỬ</span><p class="balance" id="trial-balance">Chưa tải</p><p>Đây là tiền mô phỏng. Không trừ tiền từ tài khoản ngân hàng của bạn.</p><span class="session-label">Phiên <span id="customer-session-id">chưa được tạo</span></span></aside>
+      </div>
+
+      <div class="transfer-layout">
+        <div class="flow-column">
+          <ol class="steps" aria-label="Tiến trình chuyển tiền"><li id="step-recipient" aria-current="step"><span>01</span> Người nhận & số tiền</li><li id="step-review"><span>02</span> Xem lại</li><li id="step-result"><span>03</span> Kết quả</li></ol>
+          <section class="surface transfer-card" id="transfer-entry" aria-labelledby="transfer-title">
+            <div class="section-heading"><div><p class="eyebrow">BẮT ĐẦU TỪ ĐÚNG NGƯỜI</p><h2 id="transfer-title">Bạn muốn gửi cho ai?</h2></div><span class="section-number" aria-hidden="true">01</span></div>
+            <form id="transfer-form">
+              <fieldset class="recipient-fieldset"><legend class="sr-only">Loại người nhận</legend><div class="recipient-grid">
+                <button class="recipient-choice" id="recipient-family" type="button" data-recipient-type="family" aria-pressed="false"><span class="recipient-icon" aria-hidden="true">↗</span><strong>Người thân</strong><small>Gửi đến người quen</small></button>
+                <button class="recipient-choice" id="recipient-tuition" type="button" data-recipient-type="tuition" aria-pressed="false"><span class="recipient-icon" aria-hidden="true">▤</span><strong>Học phí</strong><small>Cho việc học tập</small></button>
+                <button class="recipient-choice" id="recipient-new" type="button" data-recipient-type="new" aria-pressed="true"><span class="recipient-icon" aria-hidden="true">＋</span><strong>Người nhận mới</strong><small>Nhập thông tin nhận</small></button>
+              </div><p class="field-hint">Chọn nhóm để nhập thông tin phù hợp; nhóm người nhận không quyết định kết quả kiểm tra.</p></fieldset>
+              <div class="field-grid">
+                <div class="field"><label for="recipient-bank">Ngân hàng nhận</label><input id="recipient-bank" name="recipientBank" required maxlength="120" autocomplete="off" aria-describedby="recipient-bank-error"><p class="field-error" id="recipient-bank-error" hidden></p></div>
+                <div class="field"><label for="recipient-account">Số tài khoản</label><input id="recipient-account" name="recipientAccount" type="text" inputmode="numeric" required maxlength="40" autocomplete="off" spellcheck="false" aria-describedby="recipient-account-error"><p class="field-error" id="recipient-account-error" hidden></p></div>
+              </div>
+              <div class="field"><label for="recipient-name">Tên người nhận</label><input id="recipient-name" name="recipientName" required maxlength="120" autocomplete="off" aria-describedby="recipient-name-hint recipient-name-error"><p id="recipient-name-hint" class="field-hint">Đối chiếu tên với thông tin bạn tin cậy. Tên bạn nhập chưa phải xác nhận từ ngân hàng.</p><p class="field-error" id="recipient-name-error" hidden></p></div>
+              <div class="amount-section"><label for="amount">Số tiền chuyển</label><div class="amount-input"><input id="amount" name="amountVnd" type="text" inputmode="numeric" pattern="[0-9]+" required autocomplete="off" aria-describedby="amount-preview amount-error"><span>VND</span></div><p id="amount-preview" class="field-hint" aria-live="polite">Nhập số tiền nguyên bằng đồng Việt Nam.</p><div class="presets" role="group" aria-label="Số tiền gợi ý"><button type="button" data-amount="100000" id="amount-100k">100.000 ₫</button><button type="button" data-amount="500000" id="amount-500k">500.000 ₫</button><button type="button" data-amount="2000000" id="amount-2m">2.000.000 ₫</button></div><p id="amount-error" class="field-error" hidden></p></div>
+              <div class="field"><label for="transfer-note">Lời nhắn <span class="optional">không bắt buộc</span></label><input id="transfer-note" name="note" maxlength="140" autocomplete="off"></div>
+              <div class="consent-box"><label class="checkbox-label" for="telemetry-consent"><input id="telemetry-consent" name="telemetryConsent" type="checkbox" aria-describedby="consent-description"><span>Tôi đồng ý chia sẻ số tổng hợp thao tác của phiên thử này.</span></label><p id="consent-description">Gồm thời gian trang hiển thị, thời gian trang bị ẩn, số lần sửa người nhận và số lần quay lại từ bước xem lại. Không đọc ứng dụng khác. Bỏ chọn bất cứ lúc nào để dừng thu thập; bạn vẫn chuyển tiền thử bình thường.</p><span class="consent-state" id="consent-state">Đang tắt thu thập</span></div>
+              <p id="form-error" class="field-error" role="alert" hidden></p>
+              <div class="form-actions"><span class="field-hint" id="session-readiness">Đang chờ kết nối để tạo phiên thử.</span><button class="button button-primary" id="review-button" type="submit" disabled>Xem lại giao dịch <span aria-hidden="true">→</span></button></div>
+            </form>
+          </section>
+
+          <section class="surface review-card" id="review-panel" aria-labelledby="review-heading" hidden>
+            <p class="eyebrow">THÊM MỘT NHỊP KIỂM TRA</p><h2 id="review-heading" tabindex="-1">Xem lại trước khi gửi</h2><p class="review-amount" id="review-amount">Chưa có dữ liệu</p>
+            <dl class="detail-list"><div><dt>Người nhận</dt><dd id="review-recipient">Chưa có dữ liệu</dd></div><div><dt>Ngân hàng · tài khoản</dt><dd id="review-account">Chưa có dữ liệu</dd></div><div><dt>Lời nhắn</dt><dd id="review-note">Chưa có dữ liệu</dd></div><div><dt>Mã giao dịch thử</dt><dd id="review-transaction-id">Chưa có dữ liệu</dd></div></dl>
+            <div class="notice notice-soft" id="decision-notice"><div><span class="status" id="decision-label">Chờ phản hồi hệ thống</span><h3 id="decision-title">Đối chiếu thông tin người nhận</h3><p id="decision-reason">Đề nghị kiểm tra không có nghĩa người nhận là người lừa đảo.</p></div></div>
+            <ul id="review-evidence" class="evidence-list" aria-label="Căn cứ cần đối chiếu"></ul>
+            <p id="policy-continuation-note" class="field-hint">Đường tiếp tục sẽ hiển thị khi có kết quả chính sách từ hệ thống.</p>
+            <div class="action-stack"><button id="verify-transfer" type="button" class="button button-primary">Dừng để tự xác minh</button><button id="edit-recipient" type="button" class="button button-secondary">Quay lại kiểm tra người nhận</button><button id="confirm-transfer" type="button" class="button button-secondary" disabled>Xác nhận chuyển tiền thử</button><button id="review-stop" type="button" class="button button-text">Hủy giao dịch thử</button></div>
+          </section>
+
+          <section id="transfer-result" class="surface result-card" aria-labelledby="result-heading" hidden><p class="eyebrow">TRẠNG THÁI GIAO DỊCH</p><span id="transfer-status" class="status" data-status="pending">Chờ xác nhận</span><h2 id="result-heading" tabindex="-1">Đang kiểm tra trạng thái</h2><p id="result-description">Kết quả sẽ được cập nhật từ hệ thống.</p><dl class="detail-list"><div><dt>Mã ca</dt><dd id="result-case-id">Chưa có dữ liệu</dd></div><div><dt>Số dư thử sau giao dịch</dt><dd id="result-balance">Chưa có dữ liệu</dd></div></dl><p class="field-hint">Giữ: chờ xác minh. Hủy: giao dịch đã dừng. Đang xử lý: chưa có kết quả cuối. Hoàn tất: đã ghi nhận chuyển tiền mô phỏng.</p><div class="action-stack"><button id="resume-transfer" class="button button-primary" type="button" hidden>Tiếp tục theo chính sách</button><button id="stop-transfer" class="button button-secondary" type="button">Dừng giao dịch này</button><button id="new-transfer" class="button button-text" type="button">Tạo giao dịch thử mới</button></div></section>
+        </div>
+
+        <aside class="support-column" aria-label="Thông tin hỗ trợ"><section class="editorial-card"><span class="small-flower" aria-hidden="true">✳</span><p class="eyebrow">QUYỀN QUYẾT ĐỊNH Ở BẠN</p><h2>Một cuộc gọi.<br>Một lần kiểm tra.</h2><p>Nếu thấy vội hoặc chưa chắc, hãy dừng và liên hệ người nhận qua số bạn đã biết.</p><div class="editorial-divider"></div><p class="small-copy">Nhịp An hỗ trợ xem lại giao dịch. Sản phẩm không biết bạn đang mở ứng dụng nào và không kết luận người nhận lừa đảo.</p></section>
+          <details class="signal-details" id="signal-details"><summary>Phiên thử ghi nhận những gì?</summary><p id="signal-collection-description">Chỉ ghi nhận khi bạn đồng ý. Khi tắt, các chỉ số dưới đây không được thu thập.</p><dl class="signal-grid"><div><dt>Trang hiển thị</dt><dd id="signal-visible-time">Không thu thập</dd></div><div><dt>Trang bị ẩn</dt><dd id="signal-hidden-time">Không thu thập</dd></div><div><dt>Sửa người nhận</dt><dd id="signal-recipient-edits">Không thu thập</dd></div><div><dt>Quay lại xem xét</dt><dd id="signal-review-returns">Không thu thập</dd></div></dl></details>
+        </aside>
+      </div>
+    </section>
+
+    <section id="analyst-workspace" aria-labelledby="analyst-heading" hidden>
+      <div class="analyst-intro"><div><p class="eyebrow">BÀN LÀM VIỆC CHUYÊN VIÊN</p><h1 id="analyst-heading" tabindex="-1">Đối chiếu trước.<br><em>Ghi nhận sau.</em></h1><p class="intro-copy">Mở một ca, xem hai căn cứ và hành động đã xảy ra. Đối chiếu nhãn người dùng cung cấp trước khi ghi nhận cảnh báo nhầm.</p></div><button id="refresh-cases" class="button button-secondary" type="button">Tải danh sách ca <span aria-hidden="true">↻</span></button></div>
+      <section class="surface cases-panel" aria-labelledby="cases-heading"><div class="section-heading"><div><h2 id="cases-heading">Ca cần đối chiếu</h2><p id="case-source-note" class="field-hint">Nguồn và mã ca sẽ hiển thị theo dữ liệu hệ thống; ca mẫu được gắn nhãn riêng.</p></div><label class="filter-label" for="case-filter">Hiển thị<select id="case-filter"><option value="all">Tất cả trạng thái</option><option value="held">Đang giữ</option><option value="cancelled">Đã hủy</option><option value="processing">Đang xử lý</option><option value="completed">Đã hoàn tất</option></select></label></div>
+        <div class="table-scroll" role="region" aria-label="Danh sách ca, cuộn ngang để xem thêm" tabindex="0"><table><caption class="sr-only">Ca giao dịch thử và hành động đã ghi nhận</caption><thead><tr><th scope="col">Mã ca / nguồn</th><th scope="col">Người nhận</th><th scope="col" class="numeric">Số tiền</th><th scope="col">Trạng thái</th><th scope="col">Hành động đã xảy ra</th><th scope="col"><span class="sr-only">Chi tiết</span></th></tr></thead><tbody id="cases-body"><tr id="cases-empty"><td colspan="6" class="empty-state">Chưa tải ca nào. Tạo giao dịch thử rồi tải danh sách để tìm đúng mã ca.</td></tr></tbody></table></div>
+      </section>
+      <section id="case-detail" class="surface case-detail" aria-labelledby="case-heading" hidden><div class="section-heading"><div><p class="eyebrow">HỒ SƠ ĐỐI CHIẾU</p><h2 id="case-heading" tabindex="-1">Chi tiết ca <span id="detail-case-id"></span></h2><p class="field-hint" id="detail-source"></p></div><button id="close-case-detail" type="button" class="button button-text">Đóng chi tiết</button></div>
+        <div class="analyst-detail-grid"><div><h3>Hai căn cứ cần xem</h3><dl class="evidence-rows"><div><dt id="evidence-one-title">Căn cứ thứ nhất</dt><dd id="evidence-one-value">Chưa có dữ liệu</dd><dd class="field-hint" id="evidence-one-source"></dd></div><div><dt id="evidence-two-title">Căn cứ thứ hai</dt><dd id="evidence-two-value">Chưa có dữ liệu</dd><dd class="field-hint" id="evidence-two-source"></dd></div></dl></div><div><h3>Diễn biến & nhãn</h3><dl class="detail-list"><div><dt>Hành động cũ</dt><dd id="detail-previous-action">Chưa có dữ liệu</dd></div><div><dt>Nhãn người dùng cung cấp</dt><dd id="detail-user-label">Chưa được cung cấp</dd></div><div><dt>Trạng thái hiện tại</dt><dd id="detail-status">Chưa có dữ liệu</dd></div></dl><p class="field-hint">Nhãn người dùng là thông tin để đối chiếu, không tự động trở thành kết luận xác thực.</p></div></div>
+        <div class="comparison-header"><div><h3>Cùng một ca, hai chính sách</h3><p class="field-hint">Kết quả thử chính sách không thực hiện giao dịch hay thay đổi số dư.</p></div><button id="compare-policies" type="button" class="button button-secondary">Thử hai chính sách</button></div>
+        <div class="policy-grid"><article class="policy-card"><p class="eyebrow" id="policy-a-name">CHÍNH SÁCH A</p><h4 id="policy-a-action">Chưa có kết quả</h4><p id="policy-a-reason">Chờ phản hồi hệ thống.</p><small id="policy-a-version">Phiên bản chưa tải</small></article><article class="policy-card"><p class="eyebrow" id="policy-b-name">CHÍNH SÁCH B</p><h4 id="policy-b-action">Chưa có kết quả</h4><p id="policy-b-reason">Chờ phản hồi hệ thống.</p><small id="policy-b-version">Phiên bản chưa tải</small></article></div>
+        <form id="false-positive-form" class="feedback-form"><div class="field"><label for="analyst-note">Ghi chú đối chiếu cảnh báo nhầm</label><textarea id="analyst-note" name="analystNote" rows="3" maxlength="1000" required aria-describedby="analyst-note-hint"></textarea><p class="field-hint" id="analyst-note-hint">Nêu thông tin đã kiểm tra và lý do ghi nhận. Không nhập dữ liệu cá nhân ngoài phạm vi ca.</p></div><div class="form-actions"><p id="feedback-status" role="status" class="field-hint">Chưa ghi nhận đánh giá.</p><button id="record-false-positive" type="submit" class="button button-primary">Ghi nhận cảnh báo nhầm</button></div></form>
+      </section>
+    </section>
+    <footer class="site-footer"><span class="footer-brand">Nhịp An</span><p>Chủ động kiểm tra. Tự tin quyết định.</p><span id="build-version">Bản thử nghiệm · Phiên bản chưa tải</span></footer>
+  </main>
+  <template id="case-row-template"><tr><td><span class="case-code" data-field="case-id"></span><small class="source-label" data-field="source"></small></td><td data-field="recipient"></td><td class="numeric" data-field="amount"></td><td><span class="status" data-field="status"></span></td><td data-field="previous-action"></td><td><button type="button" class="button button-text" data-action="open-case">Xem ca <span aria-hidden="true">↗</span></button></td></tr></template>
+</body>
+</html>
