@@ -14,8 +14,15 @@
   let detailGeneration = 0;
   let metrics = null;
   let lastTick = 0;
-  let wasVisible = false;
   let metricTimer;
+  let amountStarted = false;
+  let activeRequests = 0;
+  let away = !document.hasFocus();
+  let pageAway = false;
+  let auxiliary = null;
+  let measuredMode = null;
+  let phaseAnchor = null;
+  let legacyMode = null;
   const uuid = () => crypto.randomUUID ? crypto.randomUUID() : Array.from(crypto.getRandomValues(new Uint8Array(24)), b => b.toString(16).padStart(2, '0')).join('');
   const put = (id, value) => { $(id).textContent = value == null || value === '' ? missing : String(value); };
   const show = (id, visible) => { $(id).hidden = !visible; };
@@ -36,6 +43,7 @@
   }
   function clearError() { show('form-error', false); }
   async function request(path, method = 'GET', body, key) {
+    tick(); activeRequests++; tick();
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 20000);
     try {
@@ -53,7 +61,7 @@
     } catch (e) {
       if (!e.status && (e.name === 'AbortError' || e instanceof TypeError)) throw new Error('Kết nối bị gián đoạn. Chưa biết yêu cầu đã được xử lý hay chưa; hãy kiểm tra trạng thái trước khi tiếp tục.');
       throw e;
-    } finally { clearTimeout(timer); }
+    } finally { clearTimeout(timer); tick(); activeRequests--; tick(); }
   }
   function controls() {
     const locked = state.busy || state.uncertain || !!state.pending;
@@ -61,7 +69,11 @@
     $('customer-workspace-button').disabled = state.busy;
     for (const button of $('cases-body').querySelectorAll('[data-action="open-case"]')) button.disabled = state.busy;
     $('review-button').disabled = !state.workspace || locked || !!state.transfer;
-    $('confirm-transfer').disabled = locked || !state.transfer || !['draft', 'verify'].includes(state.transfer.status);
+    $('confirm-transfer').disabled = locked || !!auxiliary || !state.transfer || !['draft', 'verify'].includes(state.transfer.status) || state.transfer.status === 'verify' && !$('verified-officially').checked;
+    $('invoice-open').disabled = locked;
+    $('official-channel').disabled = locked;
+    $('verified-officially').disabled = locked;
+    $('review-consent-off').disabled = !$('telemetry-consent').checked;
     $('verify-transfer').disabled = locked || !canRespond();
     $('review-stop').disabled = locked || !canRespond();
     $('stop-transfer').disabled = locked || !canRespond();
@@ -96,16 +108,48 @@
     return data;
   }
   const sessionKey = uuid();
-  function visibleReview() { return state.screen === 'review' && !state.analyst && document.visibilityState === 'visible'; }
+  function measurementAllowed() {
+    return !!metrics && $('telemetry-consent').checked && !state.busy && !state.pending && !state.uncertain && !activeRequests && !state.analyst && !auxiliary && !pageAway && navigator.onLine && !document.activeElement?.closest('.consent-box');
+  }
+  function currentPhase() {
+    if (!measurementAllowed() || away || !document.hasFocus() || document.visibilityState !== 'visible') return null;
+    if (state.screen === 'review') return 'review';
+    return state.screen === 'entry' && amountStarted ? 'amount' : null;
+  }
   function tick() {
-    if (!metrics) return;
     const now = performance.now();
-    const delta = Math.max(0, now - lastTick);
-    if (state.screen === 'review' && !state.analyst) {
-      if (wasVisible) metrics.reviewVisibleMs += delta;
-      else metrics.hiddenMs += delta;
+    if (metrics) {
+      const delta = Math.max(0, now - lastTick);
+      if (legacyMode) metrics[legacyMode] += delta;
+      if (measuredMode) metrics.phase[`${measuredMode}VisibleMs`] += delta;
     }
-    lastTick = now; wasVisible = visibleReview();
+    lastTick = now;
+    const next = currentPhase();
+    if (next !== measuredMode) { measuredMode = next; phaseAnchor = next ? now : null; }
+    // Hidden totals remain legacy diagnostics, never comparable phase time.
+    legacyMode = metrics && state.screen === 'review' && !state.analyst && !auxiliary
+      ? document.visibilityState === 'hidden' ? 'hiddenMs' : 'reviewVisibleMs'
+      : null;
+  }
+  function meaningful() {
+    tick();
+    if (!measuredMode) return;
+    const now = performance.now();
+    const gap = phaseAnchor === null ? null : now - phaseAnchor;
+    if (gap !== null && gap >= 5000 && gap <= 60000) metrics.phase[`${measuredMode}PauseCount`]++;
+    phaseAnchor = now;
+  }
+  function openAuxiliary(kind) {
+    if (state.busy || state.pending || state.uncertain) return;
+    tick(); auxiliary = kind; tick();
+    show('review-panel', false); show('lookup-panel', true);
+    show('invoice-content', kind === 'invoice'); show('official-content', kind === 'official');
+    put('lookup-heading', kind === 'invoice' ? 'Tra hóa đơn mẫu' : 'Gọi qua kênh chính thức');
+    focus('lookup-heading');
+  }
+  function closeAuxiliary() {
+    tick(); auxiliary = null;
+    show('lookup-panel', false); renderTransfer(true); tick();
   }
   function paintMetrics() {
     tick();
@@ -113,15 +157,19 @@
     put('signal-hidden-time', metrics ? Math.floor(metrics.hiddenMs) + ' ms' : 'Không thu thập');
     put('signal-recipient-edits', metrics ? metrics.hiddenCount : 'Không thu thập');
     put('signal-review-returns', metrics ? metrics.editReturns : 'Không thu thập');
+    for (const phase of ['amount', 'review']) {
+      put(`signal-${phase}-phase`, metrics ? `${Math.floor(metrics.phase[`${phase}VisibleMs`])} ms · ${metrics.phase[`${phase}PauseCount`]} khoảng nghỉ` : 'Không thu thập');
+    }
   }
   function resetMetrics() {
-    metrics = $('telemetry-consent').checked ? { reviewVisibleMs: 0, editReturns: 0, hiddenCount: 0, hiddenMs: 0 } : null;
-    lastTick = performance.now(); wasVisible = visibleReview(); paintMetrics();
+    metrics = $('telemetry-consent').checked ? { reviewVisibleMs: 0, editReturns: 0, hiddenCount: 0, hiddenMs: 0, phase: { amountVisibleMs: 0, amountPauseCount: 0, reviewVisibleMs: 0, reviewPauseCount: 0 } } : null;
+    amountStarted = false; measuredMode = null; phaseAnchor = null; legacyMode = null;
+    lastTick = performance.now(); tick(); paintMetrics();
   }
   function visibility() {
     tick();
-    if (metrics && state.screen === 'review' && !state.analyst && document.visibilityState === 'hidden') metrics.hiddenCount++;
-    wasVisible = visibleReview(); paintMetrics();
+    if (metrics && state.screen === 'review' && !state.analyst && !auxiliary && document.visibilityState === 'hidden') metrics.hiddenCount++;
+    paintMetrics();
   }
   function consentChanged() {
     tick(); clearInterval(metricTimer); document.removeEventListener('visibilitychange', visibility);
@@ -135,16 +183,24 @@
       state.pending.noReplay = true;
       save();
     }
-    put('consent-state', metrics ? 'Đang thu thập bốn số tổng hợp khi xem lại' : 'Đang tắt thu thập');
+    put('consent-state', metrics ? 'Đang thu thập số tổng hợp và quan sát theo pha' : 'Đang tắt thu thập');
+    controls();
   }
   function features() {
     tick();
     if (!metrics) return null;
-    return Object.fromEntries(Object.entries(metrics).map(([key, value]) => [key, Math.min(Number.MAX_SAFE_INTEGER, Math.floor(value))]));
+    const result = Object.fromEntries(['reviewVisibleMs', 'editReturns', 'hiddenCount', 'hiddenMs'].map(key => [key, Math.min(Number.MAX_SAFE_INTEGER, Math.floor(metrics[key]))]));
+    const phase = Object.fromEntries(Object.entries(metrics.phase).map(([key, value]) => [key, Math.floor(value)]));
+    // Never clip phase data to fit the contract. Omit an exhausted observation.
+    if (Object.entries(phase).every(([key, value]) => Number.isSafeInteger(value) && value >= 0 && value <= (key.endsWith('Ms') ? 86400000 : 17280))) result.phase = phase;
+    return result;
   }
   function setScreen(screen, moveFocus = false) {
-    tick(); state.screen = screen; wasVisible = visibleReview();
-    show('transfer-entry', screen === 'entry'); show('review-panel', screen === 'review'); show('transfer-result', screen === 'result');
+    if (state.screen !== screen) meaningful();
+    tick(); state.screen = screen;
+    if (screen !== 'review') { auxiliary = null; show('lookup-panel', false); }
+    tick();
+    show('transfer-entry', screen === 'entry'); show('review-panel', screen === 'review' && !auxiliary); show('transfer-result', screen === 'result');
     for (const [id, name] of [['step-recipient', 'entry'], ['step-review', 'review'], ['step-result', 'result']]) {
       if (name === screen) $(id).setAttribute('aria-current', 'step'); else $(id).removeAttribute('aria-current');
     }
@@ -152,7 +208,7 @@
     if (moveFocus && !state.analyst) focus(screen === 'entry' ? 'recipient-account' : screen === 'review' ? 'review-heading' : 'result-heading');
   }
   function switchWorkspace(analyst) {
-    tick(); state.analyst = analyst; wasVisible = visibleReview();
+    tick(); state.analyst = analyst; tick();
     show('customer-workspace', !analyst); show('analyst-workspace', analyst);
     $('customer-workspace-button').setAttribute('aria-pressed', String(!analyst));
     $('analyst-workspace-button').setAttribute('aria-pressed', String(analyst));
@@ -179,7 +235,9 @@
     put('review-note', s?.note || 'Không có lời nhắn được lưu');
     put('review-transaction-id', t.id);
     assessment(t.assessment || null);
-    put('confirm-transfer', t.status === 'verify' ? 'Tôi đã tự xác minh — tiếp tục chuyển' : 'Xác nhận và gửi hệ thống kiểm tra');
+    put('confirm-transfer', t.status === 'verify' ? 'Đã xác minh — tiếp tục chuyển thử' : 'Xác nhận và gửi hệ thống kiểm tra');
+    show('verification-question', t.status === 'verify');
+    show('official-channel', t.status === 'verify');
     put('transfer-status', statusNames[t.status] || missing);
     $('transfer-status').dataset.status = t.status;
     put('result-heading', statusNames[t.status] || missing);
@@ -213,7 +271,7 @@
     controls();
   }
   function clearComparison() {
-    for (const letter of ['a', 'b']) { put(`policy-${letter}-action`, 'Chưa có kết quả'); put(`policy-${letter}-reason`, missing); put(`policy-${letter}-version`, 'Phiên bản chưa tải'); }
+    for (const letter of ['a', 'b', 'c']) { put(`policy-${letter}-action`, 'Chưa có kết quả'); put(`policy-${letter}-reason`, missing); put(`policy-${letter}-version`, 'Phiên bản chưa tải'); }
   }
   async function openCase(id) {
     await loadCases();
@@ -249,10 +307,10 @@
   }
   async function run(fn) {
     if (state.busy) return;
-    state.busy = true; controls();
+    tick(); state.busy = true; tick(); controls();
     try { await fn(); }
     catch (e) { error(e.message || 'Chưa thể hoàn tất thao tác.', !e.status || e.status >= 500 || e.status === 401); }
-    finally { state.busy = false; controls(); }
+    finally { tick(); state.busy = false; tick(); controls(); }
   }
   function operation(kind, path, body) { return { kind, path, body, key: uuid() }; }
   async function send(op) {
@@ -296,7 +354,8 @@
   }
   async function createTransfer() {
     if (!validate() || state.transfer || state.pending || state.uncertain) return;
-    if (!state.editing) resetMetrics(); state.editing = false;
+    state.editing = false;
+    $('verified-officially').checked = false;
     state.snapshot = { bank: $('recipient-bank').value.trim(), account: $('recipient-account').value, name: $('recipient-name').value.trim(), amount: Number($('amount').value), note: $('transfer-note').value.trim() };
     await send(operation('create', '/v1/transfers', { recipient: state.recipient, amount: state.snapshot.amount }));
     renderTransfer(true); announce('Đã tạo bản nháp. Hãy xem lại trước khi xác nhận.');
@@ -308,7 +367,10 @@
   }
   async function confirmTransfer() {
     if (!state.transfer || state.uncertain) return;
-    if (state.transfer.status === 'verify') return respond('verified');
+    if (state.transfer.status === 'verify') {
+      if (!$('verified-officially').checked) return;
+      return respond('verified');
+    }
     if (state.transfer.status !== 'draft') return;
     await send(operation('confirm', `/v1/transfers/${encodeURIComponent(state.transfer.id)}/confirm`, { features: features() }));
     renderTransfer(true); announce(statusNames[state.transfer.status]);
@@ -391,12 +453,14 @@
     const id = state.selected.id, generation = detailGeneration;
     const data = await request(`/v1/cases/${encodeURIComponent(id)}/compare`, 'POST', {}, uuid());
     if (generation !== detailGeneration || state.selected?.id !== id) return;
-    for (const [letter, a] of [['a', data.baseline], ['b', data.combined]]) {
+    const comparison = data.compare || data;
+    for (const [letter, a] of [['a', comparison.baseline], ['b', comparison.combined], ['c', comparison.phase]]) {
       put(`policy-${letter}-action`, a?.action === 'continue' ? 'Cho tiếp tục' : a?.action === 'verify' ? 'Đề nghị xác minh' : missing);
-      put(`policy-${letter}-reason`, a?.reasons?.join(' ') || missing);
+      const fallback = letter === 'c' && a && a.policyVersion === comparison.combined?.policyVersion;
+      put(`policy-${letter}-reason`, fallback ? 'Ca này thiếu dữ liệu theo bước. Hiển thị lại quyết định hiện hành.' : a?.reasons?.join(' ') || missing);
       put(`policy-${letter}-version`, a ? `Mô hình ${a.modelVersion} · Chính sách ${a.policyVersion}` : missing);
     }
-    announce('Đã tải kết quả hai chính sách cho cùng ca.');
+    announce('Đã tải ba kết quả: baseline, combined hiện hành và phase chỉ quan sát.');
   }
   async function recordReview() {
     if (!state.selected || !$('false-positive-form').reportValidity()) return;
@@ -406,15 +470,18 @@
     put('feedback-status', `Đã lưu: ${reviewNames[value]}. Ghi chú trên thiết bị không được gửi hoặc lưu qua API v1.`);
     announce('Đã ghi nhận đánh giá cho ca.');
   }
-  // Correct presentation hooks to the frozen four-field schema before consent can be enabled.
+  // Consent starts off; only aggregate counters enter the confirmation payload.
   $('telemetry-consent').checked = false;
-  put('consent-description', 'Tùy chọn: ghi tổng thời gian bước xem lại hiển thị (reviewVisibleMs), tổng thời gian trang bị ẩn tại bước này (hiddenMs), số lần trang chuyển sang ẩn (hiddenCount), số lần chọn quay lại sửa từ bước xem lại (editReturns). Chỉ gửi khi xác nhận. Không ghi phím gõ, thông tin tài khoản hay ứng dụng khác. Bỏ chọn để xóa dữ liệu chưa gửi; yêu cầu đã gửi không thể thu hồi.');
-  put('signal-collection-description', 'Chỉ thu thập khi đồng ý. Thời gian chỉ tính trong bước xem lại của không gian người chuyển; không khôi phục thời gian sau tải trang.');
+  put('consent-description', 'Nếu đồng ý, ví sẽ đếm thời gian, các khoảng nghỉ khi nhập số tiền và xem lại, số lần quay lại sửa và thời gian trang bị ẩn. Chỉ số tổng hợp được gửi khi bạn xác nhận. Bạn có thể tắt để xóa phần chưa gửi. Ví không ghi phím hoặc đọc ứng dụng khác.');
+  const consentBox = $('telemetry-consent').closest('.consent-box');
+  $('transfer-entry').before(consentBox);
+  put('signal-collection-description', 'Chỉ thu thập khi đồng ý. Pha số tiền bắt đầu khi focus, nhập hoặc chọn số tiền; pha xem lại bắt đầu khi vào bước xem lại. Chỉ thao tác nghiệp vụ và ranh giới pha kết thúc khoảng nghỉ. Tổng thời gian bị ẩn là chẩn đoán cũ, không cộng vào pha. Không khôi phục sau tải trang.');
   $('signal-visible-time').previousElementSibling.textContent = 'Xem lại hiển thị';
   $('signal-hidden-time').previousElementSibling.textContent = 'Xem lại bị ẩn';
   $('signal-recipient-edits').previousElementSibling.textContent = 'Số lần bị ẩn';
   $('signal-review-returns').previousElementSibling.textContent = 'Quay lại sửa';
-  put('policy-a-name', 'BASELINE · NGỮ CẢNH'); put('policy-b-name', 'COMBINED · KẾT HỢP');
+  put('policy-a-name', 'CHỈ DÙNG NGỮ CẢNH'); put('policy-b-name', 'HÀNH VI VÀ NGỮ CẢNH · HIỆN HÀNH');
+  put('policy-c-name', 'THEO TỪNG BƯỚC · CHỈ QUAN SÁT');
   put('analyst-note-hint', 'Ghi chú chỉ hỗ trợ đối chiếu trên màn hình, không được lưu hoặc gửi: API v1 chỉ lưu nhãn đánh giá. Không nhập dữ liệu cá nhân.');
   $('analyst-note').required = false;
   put('record-false-positive', 'Lưu nhãn đánh giá');
@@ -427,7 +494,33 @@
   $('transfer-form').noValidate = true;
   selectRecipient('new');
   put('recipient-name-hint', 'Đã điền thông tin hư cấu để bạn thử. Không cần nhập tài khoản thật.');
-  $('transfer-form').addEventListener('submit', e => { e.preventDefault(); run(createTransfer); });
+  // Capture genuine business actions before run() freezes collection. No key events or values are recorded.
+  document.addEventListener('click', event => {
+    if (!event.isTrusted || !(event.target instanceof Element)) return;
+    const button = event.target.closest('button');
+    if (!button || button.disabled || !button.closest('#customer-workspace') || button.closest('.consent-box') || button.closest('#lookup-panel') || button.id === 'review-consent-off') return;
+    if (button.matches('[data-amount]') && state.screen === 'entry') { tick(); amountStarted = true; tick(); }
+    if (button.matches('.recipient-choice, [data-amount], #review-button, #confirm-transfer, #verify-transfer, #review-stop, #stop-transfer, #edit-recipient, #invoice-open, #official-channel')) meaningful();
+  }, true);
+  $('amount').addEventListener('focus', event => {
+    if (!event.isTrusted || state.screen !== 'entry' || state.busy) return;
+    tick(); amountStarted = true; tick(); meaningful();
+  });
+  $('amount').addEventListener('input', event => {
+    if (!event.isTrusted) return;
+    tick(); amountStarted = true; tick(); meaningful();
+  });
+  document.addEventListener('focusin', () => tick());
+  document.addEventListener('focusout', () => { tick(); queueMicrotask(tick); });
+  window.addEventListener('blur', () => { tick(); away = true; tick(); });
+  window.addEventListener('focus', () => { tick(); away = false; tick(); });
+  window.addEventListener('offline', () => tick());
+  $('invoice-open').addEventListener('click', () => openAuxiliary('invoice'));
+  $('official-channel').addEventListener('click', () => openAuxiliary('official'));
+  $('lookup-return').addEventListener('click', closeAuxiliary);
+  $('verified-officially').addEventListener('change', event => { if (event.isTrusted) meaningful(); controls(); });
+  $('review-consent-off').addEventListener('click', () => { $('telemetry-consent').checked = false; consentChanged(); });
+  $('transfer-form').addEventListener('submit', e => { e.preventDefault(); if (e.isTrusted) meaningful(); run(createTransfer); });
   $('false-positive-form').addEventListener('submit', e => { e.preventDefault(); run(recordReview); });
   $('telemetry-consent').addEventListener('change', consentChanged);
   $('customer-workspace-button').addEventListener('click', () => switchWorkspace(false));
@@ -447,9 +540,9 @@
   $('case-filter').addEventListener('change', renderCases);
   $('compare-policies').addEventListener('click', () => run(compare));
   $('close-case-detail').addEventListener('click', () => { detailGeneration++; state.selected = null; show('case-detail', false); focus('refresh-cases'); controls(); });
-  window.addEventListener('online', () => { if (state.uncertain) announce('Đã có kết nối. Chọn kiểm tra trạng thái để đối chiếu yêu cầu đang chờ.'); });
-  window.addEventListener('pageshow', event => { if (event.persisted) run(sync); });
-  window.addEventListener('pagehide', () => { tick(); save(); });
+  window.addEventListener('online', () => { tick(); if (state.uncertain) announce('Đã có kết nối. Chọn kiểm tra trạng thái để đối chiếu yêu cầu đang chờ.'); });
+  window.addEventListener('pageshow', event => { tick(); pageAway = false; away = !document.hasFocus(); tick(); if (event.persisted) run(sync); });
+  window.addEventListener('pagehide', () => { tick(); pageAway = true; tick(); save(); });
   resetMetrics(); controls();
   run(async () => {
     await session();
