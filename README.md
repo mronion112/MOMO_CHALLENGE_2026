@@ -29,6 +29,8 @@ Mở `http://127.0.0.1:8787`. Máy chủ phát triển dùng SQLite trong bộ n
 
 ## Dữ liệu và công cụ
 
+Đã đánh giá offline nhịp gõ trên dữ liệu smartphone công khai của 110 người, với 64 người dành riêng cho test. Các mô hình chỉ dùng nhịp gõ đầu phiên có AUROC 0,492–0,500 để phân biệt hai điều kiện gõ trên nhóm này. Đây là thí nghiệm riêng về áp lực thời gian. [Khảo sát, kết quả và cách chạy lại](evaluation/public-data-survey.md)
+
 Mô hình k-NN so bốn đặc trưng với các phiên minh họa do đội xây dựng. Bộ tham chiếu hiện có 12 dòng tổng hợp và 0 người tham gia nghiên cứu. Các kiểm thử kỹ thuật xác nhận luồng ra quyết định và trạng thái ví. Đánh giá khả năng phát hiện lừa đảo thực tế cần bộ dữ liệu và người thử độc lập.
 
 Giao diện dùng HTML, CSS và JavaScript. Backend dùng chuẩn Fetch của Cloudflare Workers, D1 và SQL. Công cụ build dùng esbuild (MIT), runtime phát triển dùng Node.js và SQLite. Phiên bản phụ thuộc nằm trong `package-lock.json`. Đội dùng Codex CLI Business cho đặc tả, mô hình, giao diện, backend và kiểm thử, cùng Codex desktop để điều phối và xuất bản qua Sites. [Nguồn nghiên cứu tham khảo](KHAO-SAT-QUOC-TE.md)
