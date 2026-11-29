@@ -47,4 +47,81 @@ const score=await a('assessments',{context:{newPayee:true,amountBand:'medium'},f
 assert.equal(score.action,'verify');
 assert.equal((await a('assessments/'+score.assessmentId)).assessmentId,score.assessmentId);
 await b('assessments/'+score.assessmentId,undefined,undefined,404);
-console.log('PASS guest isolation, transfer, duplicate confirm, hold, review, policy comparison and independent scoring');
+assert.deepEqual(compare.phase, compare.combined);
+assert.deepEqual(Object.keys(compare).sort(), ['baseline', 'combined', 'phase']);
+
+const { assess: phaseAssess } = await import('../risk/index.js');
+const phaseGuest = guest();
+await phaseGuest('session', {});
+const mediumContext = { newPayee: true, amountBand: 'medium' };
+const legacy = { reviewVisibleMs: 1000, editReturns: 19, hiddenCount: 7, hiddenMs: 120000 };
+const emptyLegacy = { reviewVisibleMs: null, editReturns: null, hiddenCount: null, hiddenMs: null };
+const phaseZero = { amountVisibleMs: 0, amountPauseCount: 0, reviewVisibleMs: 0, reviewPauseCount: 0 };
+const phaseMax = { amountVisibleMs: 86400000, amountPauseCount: 17280, reviewVisibleMs: 86400000, reviewPauseCount: 17280 };
+async function phaseReplay(features, context = mediumContext) {
+  const amount = { low: 100000, medium: 1000000, high: 6000000 }[context.amountBand];
+  const draft = await phaseGuest('transfers', { recipient: context.newPayee ? 'new' : 'friend', amount });
+  const path = 'transfers/' + draft.id + '/confirm';
+  const requestKey = crypto.randomUUID();
+  const confirmed = await phaseGuest(path, { features }, requestKey);
+  assert.deepEqual(await phaseGuest(path, { features }, requestKey), confirmed);
+  const replay = await phaseGuest('cases/' + draft.id + '/compare', {});
+  assert.deepEqual(await phaseGuest('cases/' + draft.id + '/compare', {}), replay);
+  assert.deepEqual(replay.combined, confirmed.assessment);
+  assert.notEqual(replay.combined.modelVersion, 'unavailable');
+  assert.equal(confirmed.status, replay.combined.action === 'continue' ? 'completed' : 'verify');
+  assert.deepEqual(replay.baseline, phaseAssess(structuredClone(context), structuredClone(features), 'baseline'));
+  assert.deepEqual(replay.combined, phaseAssess(structuredClone(context), structuredClone(features), 'combined'));
+  assert.deepEqual(replay.phase, features && Object.hasOwn(features, 'phase')
+    ? phaseAssess(structuredClone(context), structuredClone(features), 'phase')
+    : replay.combined);
+  return replay;
+}
+await phaseReplay(legacy);
+await phaseReplay({ ...legacy, phase: phaseZero });
+await phaseReplay({ ...legacy, phase: { ...phaseZero, amountPauseCount: 2, reviewPauseCount: 1 } });
+await phaseReplay({ ...legacy, phase: phaseMax }, { newPayee: true, amountBand: 'high' });
+await phaseReplay({ ...legacy, phase: phaseMax }, { newPayee: false, amountBand: 'low' });
+const capped = await phaseGuest('assessments', { context: mediumContext,
+  features: { reviewVisibleMs: 86400001, editReturns: 10001, hiddenCount: 10001, hiddenMs: Number.MAX_SAFE_INTEGER } });
+assert.equal(capped.score, phaseAssess(mediumContext,
+  { reviewVisibleMs: 86400000, editReturns: 10000, hiddenCount: 10000, hiddenMs: 86400000 }).score);
+const nullable = await phaseGuest('assessments', { context: mediumContext, features: { ...emptyLegacy, phase: phaseMax } });
+assert.equal(nullable.coverage, 'insufficient');
+await phaseGuest('assessments', { context: mediumContext, features: emptyLegacy });
+
+const validationGuest = guest();
+await validationGuest('session', {});
+const validationDraft = await validationGuest('transfers', { recipient: 'friend', amount: 100000 });
+async function invalidFeatures(features) {
+  const error = await validationGuest('assessments', { context: mediumContext, features }, undefined, 400);
+  assert.equal(typeof error.error, 'string');
+}
+for (const phase of [null, [], 0, 'phase', {}, { ...phaseZero, label: 'candidate' },
+  JSON.parse('{"amountVisibleMs":0,"amountPauseCount":0,"reviewVisibleMs":0,"reviewPauseCount":0,"__proto__":{}}')]) {
+  await invalidFeatures({ ...legacy, phase });
+}
+for (const name of Object.keys(phaseZero)) {
+  const missing = { ...phaseZero };
+  delete missing[name];
+  await invalidFeatures({ ...legacy, phase: missing });
+  for (const value of [-1, 0.5, '0', null, false, phaseMax[name] + 1, Number.MAX_SAFE_INTEGER + 1]) {
+    await invalidFeatures({ ...legacy, phase: { ...phaseZero, [name]: value } });
+  }
+}
+for (const name of Object.keys(legacy)) {
+  const missing = { ...legacy };
+  delete missing[name];
+  await invalidFeatures(missing);
+  for (const value of [-1, 0.5, '1', false, Number.MAX_SAFE_INTEGER + 1]) {
+    await invalidFeatures({ ...legacy, [name]: value });
+  }
+}
+await invalidFeatures({ ...legacy, label: 'candidate' });
+await invalidFeatures([]);
+await validationGuest('transfers/' + validationDraft.id + '/confirm', { features: { ...legacy, phase: null } }, undefined, 400);
+await validationGuest('assessments', { context: mediumContext, features: legacy, policy: 'phase' }, undefined, 400);
+const untouched = (await validationGuest('cases')).cases.find(row => row.id === validationDraft.id);
+assert.equal(untouched.status, 'draft');
+assert.equal(untouched.assessment, null);
+console.log('PASS guest isolation, transfer, duplicate confirm, hold, review, independent scoring, strict phase validation, nullable aggregates, stored replay and incumbent confirmation');

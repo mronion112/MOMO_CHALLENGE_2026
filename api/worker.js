@@ -31,6 +31,8 @@ const COOKIE = 'nhip_an_guest';
 const RECIPIENTS = ['friend', 'tuition', 'new'];
 const REVIEWS = ['checked', 'follow_up', 'false_alarm'];
 const FEATURE_LIMITS = { reviewVisibleMs: DAY, editReturns: 10000, hiddenCount: 10000, hiddenMs: DAY };
+const FEATURE_KEYS = Object.keys(FEATURE_LIMITS);
+const PHASE_LIMITS = Object.freeze({ amountVisibleMs: DAY, amountPauseCount: 17280, reviewVisibleMs: DAY, reviewPauseCount: 17280 });
 
 class HttpError extends Error {
   constructor(status, message) { super(message); this.status = status; }
@@ -80,15 +82,27 @@ function contextInput(value) {
 }
 function featuresInput(value) {
   if (value === null) return null;
-  shape(value, Object.keys(FEATURE_LIMITS));
+  const hasPhase = value !== undefined && typeof value === 'object' &&
+    Object.prototype.hasOwnProperty.call(value, 'phase');
+  shape(value, hasPhase ? [...FEATURE_KEYS, 'phase'] : FEATURE_KEYS);
   const normalized = {};
-  for (const [name, maximum] of Object.entries(FEATURE_LIMITS)) {
+  for (const name of FEATURE_KEYS) {
     const number = value[name];
     if (number !== null && (!Number.isSafeInteger(number) || number < 0)) {
-      reject(400, 'Chỉ số hành vi phải là số nguyên không âm hoặc null.');
+      reject(400, 'Chỉ số hành vi phải là số nguyên an toàn không âm hoặc null.');
     }
-    // Chặn giá trị cực đoan trước khi chấm; lưu chính snapshot đã sử dụng.
-    normalized[name] = number === null ? null : Math.min(number, maximum);
+    normalized[name] = number === null ? null : Math.min(number, FEATURE_LIMITS[name]);
+  }
+  if (hasPhase) {
+    shape(value.phase, Object.keys(PHASE_LIMITS));
+    normalized.phase = {};
+    for (const [name, maximum] of Object.entries(PHASE_LIMITS)) {
+      const number = value.phase[name];
+      if (!Number.isSafeInteger(number) || number < 0 || number > maximum) {
+        reject(400, 'Chỉ số pha phải là số nguyên trong giới hạn cho phép.');
+      }
+      normalized.phase[name] = number;
+    }
   }
   return normalized;
 }
@@ -109,7 +123,8 @@ function evaluate(context, features, policy = 'combined') {
         !(result.score === null || (typeof result.score === 'number' && Number.isFinite(result.score) &&
           result.score >= 0 && result.score <= 1)) ||
         (result.coverage === 'sufficient' && (policy === 'baseline' || features === null ||
-          !Object.values(features).some(v => v !== null)))) {
+          !FEATURE_KEYS.some(k => Object.prototype.hasOwnProperty.call(features, k) &&
+            Number.isSafeInteger(features[k]) && features[k] >= 0)))) {
       throw new Error('Invalid assessment');
     }
     return { assessment: JSON.parse(JSON.stringify(result)), failed: false };
@@ -305,8 +320,13 @@ async function handle(request, env) {
     if (row.assessment_json === null) reject(409, 'Hồ sơ chưa được đánh giá.');
     const context = JSON.parse(row.context_json);
     const features = JSON.parse(row.features_json);
-    return json({ baseline: evaluate(context, features, 'baseline').assessment,
-      combined: evaluate(context, features, 'combined').assessment });
+    // Replay the stored snapshot without normalization or inferred phase data.
+    const baseline = evaluate(context, features, 'baseline').assessment;
+    const combined = evaluate(context, features, 'combined').assessment;
+    const phase = features !== null && Object.prototype.hasOwnProperty.call(features, 'phase')
+      ? evaluate(context, features, 'phase').assessment
+      : structuredClone(combined);
+    return json({ baseline, combined, phase });
   }
 
   const key = request.headers.get('Idempotency-Key');
