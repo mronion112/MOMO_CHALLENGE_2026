@@ -32,7 +32,7 @@ Thời gian hiển thị so sánh được chỉ cộng khi pha đang hiển th�
 
 Trả `compare = {baseline, combined, phase}` với cùng schema kết quả hiện hành.
 
-- `baseline` giữ quy tắc ngữ cảnh. Từ `illustrative-policy-v3`, khi người nhận mới, số tiền trung bình và ví từng bị ẩn, `combined` yêu cầu k-NN tổng hợp vượt ngưỡng và thêm một trong hai căn cứ. Căn cứ thứ nhất là khoảng cách vẫn vượt ngưỡng khi đặt cả hai số đo rời ví về 0. Căn cứ thứ hai là dữ liệu pha hợp lệ có ít nhất hai khoảng nghỉ ở bước số tiền và một ở bước xác nhận. Điểm công bố vẫn tính từ bốn số đo quan sát được. Android 0.2.0 hỗ trợ căn cứ thứ nhất.
+- `combined` v3.1 dùng đúng bốn số đo và điều kiện xác minh của APK 0.2.0. Với người nhận mới ở dải tiền trung bình và có rời ví, cả khoảng cách gốc và khoảng cách sau khi đặt hai số đo rời ví về 0 đều phải vượt ngưỡng. Số khoảng nghỉ chỉ phục vụ cột quan sát theo bước. Điểm hiển thị vẫn tính từ dữ liệu gốc.
 - Thiếu `phase`: `compare.phase` sao chép kết quả incumbent `combined`.
 - Có `phase`: chỉ thử nghiệm trong medium band. Candidate yêu cầu đồng thời legacy kNN đạt ngưỡng incumbent, `amountPauseCount >= 2` và `reviewPauseCount >= 1`.
 - Tra cứu lâu đơn độc không tạo candidate.

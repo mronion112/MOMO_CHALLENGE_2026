@@ -18,16 +18,16 @@ const fixtures = [
   { name: 'normal', label: 'benign', features: observed(normal, phase(0, 0)), active: 'continue', candidate: 'continue' },
   { name: 'benign short invoice lookup', label: 'benign', features: observed(invoice(15000), phase(0, 1, 3000, 17000)), active: 'continue', candidate: 'continue' },
   { name: 'benign long invoice lookup', label: 'benign', features: observed(unusual, phase(0, 1, 3000, 17000)), active: 'continue', candidate: 'continue' },
-  { name: 'coached', label: 'coached', features: coached, active: 'verify', candidate: 'verify' },
+  { name: 'coached', label: 'coached', features: coached, active: 'continue', candidate: 'verify' },
   { name: 'quiet coached', label: 'coached', features: observed(normal, phase(2, 1)), active: 'continue', candidate: 'continue' },
-  { name: 'identical behavior, benign label', label: 'benign', features: coached, active: 'verify', candidate: 'verify' },
-  { name: 'identical behavior, coached label', label: 'coached', features: coached, active: 'verify', candidate: 'verify' },
+  { name: 'identical behavior, benign label', label: 'benign', features: coached, active: 'continue', candidate: 'verify' },
+  { name: 'identical behavior, coached label', label: 'coached', features: coached, active: 'continue', candidate: 'verify' },
   { name: 'consent off', label: 'unobserved', features: null, active: 'continue', candidate: 'continue' }
 ];
 
 // Pin model inputs, fitting configuration and contract for deterministic replay.
 assert.equal(PHASE_CONTRACT_VERSION, 'phase-observation-v1');
-assert.equal(PHASE_POLICY_VERSION, 'illustrative-policy-v3:phase-v1');
+assert.equal(PHASE_POLICY_VERSION, 'illustrative-policy-v3.1:phase-v1');
 assert.equal(model.modelVersion, 'illustrative-synthetic-v1:knn-iqr-v1');
 assert.equal(model.k, 3);
 assert.equal(model.thresholdMethod, 'illustrative-reference-loo-q95-times-1.25-floor-0.5');
@@ -78,7 +78,7 @@ for (const current of contexts) {
         const expected = current.newPayee && (current.amountBand === 'high' ||
           (current.amountBand === 'medium' && d > model.threshold && amountCount >= 2 && reviewCount >= 1));
         assert.equal(candidate.action, expected ? 'verify' : 'continue');
-        assert.equal(assess(current, features).action, expected ? "verify" : assess(current, aggregate).action);
+        assert.equal(assess(current, features).action, assess(current, aggregate).action);
         assert.deepEqual(assess(current, features, 'baseline'), assess(current, null, 'baseline'));
       }
     }

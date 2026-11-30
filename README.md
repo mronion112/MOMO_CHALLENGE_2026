@@ -1,6 +1,6 @@
 # Nhịp An
 
-[Mở ví thử và bàn chuyên viên](https://nhip-an.minh-nguyen-5105.chatgpt.site)
+[Mở ví thử và bàn chuyên viên](https://nhip-an-bgk.minh-nguyen-5105.chatgpt.site)
 
 [Tải APK Android 0.2.0](https://github.com/giaminhh041223/nhip-an-android-downloads/releases/download/v0.2.0/Nhip-An-0.2.0.apk) · [Bản Android sáu bước, hợp đồng tích hợp và lịch làm việc tới 02/12](android/README.md)
 
@@ -14,7 +14,11 @@ Quyết định trên ví dùng mô hình k-NN bốn số đo và ngữ cảnh. 
 
 Trong phép thử trước khi sửa (chính sách v2), trên Chromium mô phỏng Pixel 7, giữ nguyên người nhận mới và số tiền 2 triệu đồng, hai lượt tra hóa đơn mẫu 15 và 240 giây đều hoàn tất. Khi mô phỏng sự kiện trang bị ẩn để tra ở ngoài, 15 giây cho tiếp tục, còn 240 giây khiến chính sách v2 hỏi nhầm. Phương án theo bước cho tiếp tục cả hai. Một phiên mô phỏng được hướng dẫn có cùng 240 giây ẩn cộng với hai khoảng nghỉ khi nhập số tiền và một khoảng nghỉ khi xem lại được cả hai chính sách đề nghị xác minh. Một phiên được hướng dẫn với các thao tác thông thường vẫn lọt qua. Đây là kiểm thử kỹ thuật dùng đồng hồ giả lập, chưa có người thử hoặc tỷ lệ hiệu quả thực tế.
 
-Android 0.2.0 và mã nguồn web v3 yêu cầu thêm bằng chứng trong ví trước khi hỏi về một lượt rời màn hình ở dải tiền trung bình. Link web phía trên đang chạy phiên bản đã phát hành trước đó. Thử thay đổi này trên điện thoại bằng APK 0.2.0.
+Bản web dành cho BGK chạy chính sách `illustrative-policy-v3.1:combined`, đồng bộ quyết định mặc định với APK 0.2.0. Khi người nhận mới và số tiền thuộc dải trung bình, việc rời ví chỉ dẫn đến xác minh nếu điểm thao tác vẫn vượt ngưỡng sau khi bỏ cả hai số đo rời ví. Kết quả theo khoảng nghỉ xuất hiện riêng trên bàn chuyên viên. Mỗi trình duyệt được cấp một phiên thử, không cần tài khoản.
+
+Để tái chạy ca public, dùng Python có thư viện `websockets` 16 và Chromium. Từ thư mục dự án, chạy `python scripts/public_invoice.py --chrome "<đường dẫn Chromium>" --url https://nhip-an-bgk.minh-nguyen-5105.chatgpt.site`. Bài thử mở một hồ sơ trình duyệt mới ở kích thước 412 × 915, chuyển sang tab hóa đơn mẫu trong 240 giây thực rồi kiểm tra quyết định, số dư và kết quả trên bàn chuyên viên. Bài thử cũng kiểm tra lệnh 6 triệu khi tắt đo thao tác.
+
+Lượt kiểm tra công khai ngày 30/11/2026 ghi nhận một lần rời ví. Trình duyệt đo 240.063 ms và ví gửi 240.066 ms. Giao dịch 2 triệu hoàn tất, số dư còn 18 triệu và bàn chuyên viên ghi “Cho tiếp tục”. Lệnh tiếp theo 6 triệu được giữ khi người thử tắt đo, số dư vẫn là 18 triệu. Đây là kết quả trên trình duyệt mô phỏng kích thước điện thoại.
 
 ## Chạy trên máy
 

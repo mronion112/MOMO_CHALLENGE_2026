@@ -24,6 +24,11 @@ for (const ms of [0,500,17000,40000,180000])
         const row = [ms, edits, hidden, away];
         const features = Object.fromEntries(model.featureNames.map((name,i) => [name,row[i]]));
         const ref = assess({newPayee:true,amountBand:'medium'},features);
+        const withPauses = assess({newPayee:true,amountBand:'medium'}, {
+          ...features,
+          phase: { amountVisibleMs: 15000, amountPauseCount: 2, reviewVisibleMs: ms, reviewPauseCount: 1 }
+        });
+        assert.deepEqual(withPauses, ref, 'Web-only timing observations must not alter the APK decision');
         data.push(...row,ref.action==='verify'); cases++;
       }
 const dir = mkdtempSync(join(tmpdir(),'nhipan-java-check-'));

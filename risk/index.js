@@ -1,7 +1,7 @@
 import artifact from './model.js';
 import { vector, distance } from './fit-core.js';
 
-export const POLICY_VERSION = 'illustrative-policy-v3';
+export const POLICY_VERSION = 'illustrative-policy-v3.1';
 export const PHASE_POLICY_VERSION = `${POLICY_VERSION}:phase-v1`;
 export const PHASE_CONTRACT_VERSION = 'phase-observation-v1';
 
@@ -130,11 +130,9 @@ export function assess(context, features, policy = 'combined') {
   const rawDistance = distance(values, artifact);
   const exceedsThreshold = rawDistance > artifact.threshold;
   const interrupted = values[2] > 0 || values[3] > 0;
-  const phase = features.phase;
-  const phaseEvidence = validPhase(phase) && phase.amountPauseCount >= 2 && phase.reviewPauseCount >= 1;
   const eligible = context.newPayee && context.amountBand === 'medium' && exceedsThreshold;
   const foregroundEvidence = eligible && interrupted && distance([values[0], values[1], 0, 0], artifact) > artifact.threshold;
-  const behaviorVerify = eligible && (!interrupted || foregroundEvidence || phaseEvidence);
+  const behaviorVerify = eligible && (!interrupted || foregroundEvidence);
   const verify = contextVerify || behaviorVerify;
   const score = rawDistance / (1 + rawDistance);
   const reasons = [
@@ -149,7 +147,6 @@ export function assess(context, features, policy = 'combined') {
   ];
   if (eligible && interrupted) {
     reasons.push(foregroundEvidence ? 'Các thao tác trong ví vẫn vượt ngưỡng khi bỏ hai số đo rời ví.'
-      : phaseEvidence ? 'Ghi nhận thêm nhiều khoảng nghỉ ở cả bước nhập tiền và bước xem lại.'
       : 'Việc rời ví đơn lẻ chưa đủ căn cứ để yêu cầu xác minh.');
   }
   return result(verify ? 'verify' : 'continue', 'sufficient', reasons, score);
