@@ -44,7 +44,8 @@ export async function gatherFacts(db, { transfer, account, userId, session, feat
         json_extract(risk_json, '$.action') AS action
        FROM bank_transfers WHERE from_account_id = ? AND kind = 'transfer' AND id <> ? AND status <> 'draft'
         AND created_at > ? ORDER BY at ASC LIMIT 500`, [from, transfer.id, now - DAY]),
-    q(`SELECT COUNT(*) AS n FROM (SELECT MIN(completed_at) AS first FROM bank_transfers
+    // Payees first paid within the day, and what they have received from this account since.
+    q(`SELECT COUNT(*) AS n, COALESCE(SUM(total), 0) AS total FROM (SELECT MIN(completed_at) AS first, SUM(amount) AS total FROM bank_transfers
        WHERE from_account_id = ? AND kind = 'transfer' AND status = 'completed' GROUP BY to_account_id HAVING first > ?)`, [from, now - DAY]),
     q(`SELECT amount FROM bank_transfers WHERE from_account_id = ? AND kind = 'transfer' AND status = 'completed'
        ORDER BY completed_at DESC LIMIT 50`, [from]),
@@ -79,7 +80,7 @@ export async function gatherFacts(db, { transfer, account, userId, session, feat
       sumOut24h: done.reduce((sum, row) => sum + row.amount, 0),
       newPayees24h: rows[2].results[0].n,
       nearThreshold24h: recent.filter(row => nearLimit(row.amount)).length + (nearLimit(transfer.amount) ? 1 : 0),
-      sumToPayee24h: done.filter(row => row.payee === to).reduce((sum, row) => sum + row.amount, 0),
+      sumToNewPayees24h: rows[2].results[0].total,
       msSincePrevOut: recent.length ? now - recent[recent.length - 1].at : null,
       cadenceCv: gaps.length >= 4 && mean > 0 ? Math.sqrt(gaps.reduce((sum, gap) => sum + (gap - mean) ** 2, 0) / gaps.length) / mean : null,
       alerts1h: lastHour.filter(row => ['step_up', 'verify', 'hold', 'block'].includes(row.action)).length

@@ -80,8 +80,8 @@ Kết quả: `{ engineVersion, score, action, reasons[{code, points, text}], beh
 | | `REPEAT_ALERTS` / `_HIGH` | 30 / 60 | 2–3 lệnh / từ 4 lệnh trong 1 giờ đã cần thêm OTP, bị hỏi hoặc dừng: dò ngưỡng, hoặc bấm qua câu hỏi liên tục |
 | Tỏa ra | `FAN_OUT` / `_HIGH` | 30 / 60 | Người nhận mới thứ 4–6 / từ thứ 7 trong 24 giờ |
 | Chia nhỏ | `STRUCTURING_NEAR_LIMIT` | 35 | Từ 2 lệnh trong 24 giờ nằm sát dưới ngưỡng 5 triệu hoặc 10 triệu |
-| | `STRUCTURING_SPLIT` | 60 | Các lệnh nhỏ cho cùng một người nhận cộng lại vượt 5 triệu trong 24 giờ. Bằng điểm với luật ngữ cảnh, vì gộp lại chính là một lệnh lớn |
-| | `STRUCTURING_CONTINUED` | 50 | Người nhận đã nhận quá 5 triệu qua các lệnh nhỏ và vẫn nhận thêm |
+| | `STRUCTURING_SPLIT` | 60 | Các lệnh nhỏ cho **mọi người nhận mới** cộng lại vượt 5 triệu trong 24 giờ. Bằng điểm với luật ngữ cảnh, vì gộp lại chính là một lệnh lớn. Không áp cho người nhận đã quen quá 24 giờ |
+| | `STRUCTURING_CONTINUED` | 50 | Người nhận mới đã nhận quá 5 triệu qua các lệnh nhỏ và vẫn nhận thêm |
 | Tài khoản trung gian | `PASS_THROUGH` | 40 | Nhận tiền của người khác dưới 30 phút trước, chuyển tiếp từ 80% cho người nhận mới |
 | | `PAYEE_FAN_IN` | 40 | Tài khoản nhận mở dưới 7 ngày, nhận từ 5 người gửi khác nhau trong 24 giờ |
 | Chiếm tài khoản | `CREDENTIAL_CHANGE` | 30 | Đổi mật khẩu hoặc PIN trong 30 phút qua |
@@ -108,7 +108,7 @@ Dữ kiện chưa biết (`null`) không bao giờ cộng điểm. Điểm số 
 | `transfer` | `amount`, `balanceBefore`, `msDraftToConfirm`, `pinFailures` | Lệnh, số dư tài khoản, đồng hồ máy chủ, nhật ký |
 | `payee` | `isNew`, `flagged`, `accountAgeMs`, `distinctSenders24h` | Lệnh đã hoàn tất, `watchlist`, `accounts` |
 | `sender` | `accountAgeMs`, `completedCount`, `medianAmount`, `maxAmount`, `msSinceInbound`, `lastInboundAmount` | 50 lệnh đi gần nhất; tiền vào từ **người khác**, không tính nạp thử |
-| `velocity` | `out1h`, `out24h`, `sumOut1h`, `sumOut24h`, `newPayees24h`, `nearThreshold24h`, `sumToPayee24h`, `msSincePrevOut`, `cadenceCv`, `alerts1h` | Lệnh đi trong cửa sổ, tính cả lệnh bị dừng |
+| `velocity` | `out1h`, `out24h`, `sumOut1h`, `sumOut24h`, `newPayees24h`, `nearThreshold24h`, `sumToNewPayees24h`, `msSincePrevOut`, `cadenceCv`, `alerts1h` | Lệnh đi trong cửa sổ, tính cả lệnh bị dừng |
 | `session` | `msSincePasswordChange`, `msSincePinChange`, `failedLogins24h`, `newClient`, `activeSessions` | `audit_events`, `sessions` |
 | `telemetry` | `claimedMs` | Tổng `reviewVisibleMs + hiddenMs` trình duyệt gửi |
 
@@ -161,18 +161,26 @@ Hai nhóm tấn công nằm ngoài bộ máy này và được chặn ở tầng
 | 8 | Chia nhỏ 12 triệu | `block` ở lệnh ba | 8.000.000 ₫ |
 | 9 | Tài khoản trung gian | Chuyển tiếp bị `hold` | 0 |
 | 10 | Số đo giả | Gắn cờ `TELEMETRY_MISMATCH`, đòi thêm OTP, không chặn cứng | 2.000.000 ₫ |
+| 11 | Script giả người: nhịp và số tiền ngẫu nhiên, một người nhận mới | `verify` rồi `block` khi tổng vượt 5 triệu | khoảng 5,7 triệu ₫ |
+| 12 | Rút dần qua bốn tài khoản trung gian, 4,4 triệu mỗi lệnh, cách 70 phút | `verify` rồi `block` ở lệnh hai | 4.400.000 ₫ |
+| 13 | Bốn mươi lệnh 490 nghìn, mỗi 5 phút | `hold` ở lệnh 7 | 2.940.000 ₫ |
 | L1 | Người dùng thường | 4/4 lệnh hoàn tất, không bị hỏi | — |
+| L3 | Hai lệnh 3 triệu trong ngày cho người quen lâu năm | Hoàn tất, không bị hỏi | — |
 | L2 | Trả học phí, rời ứng dụng 4 phút | Hoàn tất, không bị hỏi | — |
 
 Lần chạy đầu chỉ chặn được 8/10: script kiên nhẫn không bao giờ bị chặn cứng (chỉ bị đòi OTP mãi), và ba lệnh chia nhỏ đi lọt cả 12 triệu. Hai lỗ đó đã vá bằng `REPEAT_ALERTS_HIGH`, `CADENCE_REGULAR` trên năm khoảng cách gần nhất, `STRUCTURING_SPLIT` 60 điểm và `STRUCTURING_CONTINUED`.
 
-**Đọc bảng này cho đúng:** các luật được chỉnh trên chính mười kịch bản này, nên việc cả mười đều đạt không nói gì về kịch bản thứ mười một. Buổi tấn công thử của đội mới là phép đo thật.
+Kịch bản 11–13 và L3 được viết **sau** khi chỉnh luật, để thử chính các luật đó. Kịch bản 12 lúc đầu rút được 17,6 triệu trên 20 triệu chỉ với một lần đòi OTP, vì luật chia nhỏ đếm theo từng người nhận; giờ nó đếm trên mọi người nhận mới. Cùng lần sửa đó bỏ được một báo nhầm: hai lệnh trong ngày cho người quen lâu năm không còn bị coi là chia nhỏ.
+
+**Đọc bảng này cho đúng:** các luật được chỉnh trên chính các kịch bản này, nên việc tất cả đều đạt không nói gì về kịch bản tiếp theo. Buổi tấn công thử của đội mới là phép đo thật.
 
 ## 6. Giới hạn đã biết
 
 - **Người bị dẫn dụ thao tác gọn, người nhận chưa bị báo cáo, số tiền vừa phải:** không dấu hiệu nào ở trên bắn. Đây là giới hạn của mọi hệ thống chỉ nhìn bên gửi; chỉ dữ liệu phía nhận hoặc tín hiệu cuộc gọi mới giúp được.
 - **Kẻ tấn công biết ngưỡng** có thể đi sát dưới từng ngưỡng. `REPEAT_ALERTS` và cửa sổ 24 giờ làm việc đó tốn thời gian hơn, không làm nó bất khả thi.
 - **Một kẻ tấn công nhiều tài khoản:** bộ đếm theo tài khoản không thấy. Chỉ `PAYEE_FAN_IN` và giới hạn theo IP nhìn được xuyên tài khoản.
+- **Người gửi thấy lý do của chính mình.** Phản hồi xác nhận trả mã lý do cho người gửi, và bàn chuyên viên mặc định cho xem ca của chính phiên. Đó là lựa chọn minh bạch cho bản thử; nó cũng cho kẻ tấn công biết luật nào vừa bắn. Bản thật chỉ nên trả hành động, còn mã lý do dành cho chuyên viên.
+- **Khóa đăng nhập theo tên** chặn dò mật khẩu nhưng cho phép người ngoài làm một tên bị khóa 15 phút.
 - **Điểm số đặt tay.** Chưa có phiên người thật nào để hiệu chỉnh, nên tỷ lệ báo nhầm ngoài hai kịch bản lành tính là chưa biết.
 
 ## 7. Đường nâng cấp khi có dữ liệu

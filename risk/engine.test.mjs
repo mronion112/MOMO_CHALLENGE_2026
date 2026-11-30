@@ -8,7 +8,7 @@ const calm = (overrides = {}) => {
     transfer: { amount: 300000, balanceBefore: 20000000, msDraftToConfirm: 25000, pinFailures: 0 },
     payee: { isNew: false, flagged: false, accountAgeMs: 90 * 86400000, distinctSenders24h: 1 },
     sender: { accountAgeMs: 30 * 86400000, completedCount: 12, medianAmount: 400000, maxAmount: 3000000, msSinceInbound: null, lastInboundAmount: null },
-    velocity: { out1h: 0, out24h: 1, sumOut1h: 0, sumOut24h: 300000, newPayees24h: 0, nearThreshold24h: 0, sumToPayee24h: 0, msSincePrevOut: 6 * 3600000, cadenceCv: null, alerts1h: 0 },
+    velocity: { out1h: 0, out24h: 1, sumOut1h: 0, sumOut24h: 300000, newPayees24h: 0, nearThreshold24h: 0, sumToNewPayees24h: 0, msSincePrevOut: 6 * 3600000, cadenceCv: null, alerts1h: 0 },
     session: { msSincePasswordChange: null, msSincePinChange: null, failedLogins24h: 0, newClient: false, activeSessions: 1 },
     telemetry: { claimedMs: null }
   };
@@ -83,11 +83,13 @@ assert.equal(run({ velocity: { out1h: 6, out24h: 6, alerts1h: 4 } }).action, 've
 assert.equal(run({ velocity: { out1h: 10, out24h: 12, alerts1h: 4 } }).action, 'hold');
 
 // Structuring: one payee, slices under the limit that add up past it.
-const split = run({ transfer: { amount: 2500000 }, payee: { isNew: true }, velocity: { sumToPayee24h: 4000000, out1h: 2, out24h: 2 } });
+const split = run({ transfer: { amount: 2500000 }, payee: { isNew: true }, velocity: { sumToNewPayees24h: 4000000, out1h: 2, out24h: 2 } });
 assert.ok(codes(split).includes('STRUCTURING_SPLIT'));
 assert.equal(split.action, 'verify');
-const thirdSlice = run({ transfer: { amount: 4000000 }, payee: { isNew: false }, velocity: { sumToPayee24h: 8000000, out1h: 2, out24h: 2 } });
-assert.equal(thirdSlice.action, 'hold');
+const thirdSlice = run({ transfer: { amount: 4000000 }, payee: { isNew: true }, velocity: { sumToNewPayees24h: 8000000, out1h: 2, out24h: 2 } });
+// Several payments to someone known for more than a day are not structuring.
+assert.equal(run({ transfer: { amount: 4000000 }, payee: { isNew: false }, velocity: { sumToNewPayees24h: 0, out1h: 1, out24h: 1 } }).action, 'continue');
+assert.equal(thirdSlice.action, 'block');
 assert.ok(codes(thirdSlice).includes('STRUCTURING_CONTINUED'));
 
 // Mule patterns: pass-through of fresh funds, and a young payee collecting from many senders.
