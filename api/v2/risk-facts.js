@@ -23,7 +23,9 @@ export async function gatherFacts(db, { transfer, account, userId, session, feat
   const q = (sql, args) => db.prepare(sql).bind(...args);
   const rows = await db.batch([
     q(`SELECT
-        (SELECT COUNT(*) FROM bank_transfers WHERE from_account_id = ?1 AND to_account_id = ?2 AND kind = 'transfer' AND status = 'completed') AS paidBefore,
+        -- A payee stays "new" for its first 24 hours: one successful small payment must not turn
+        -- an unknown account into a trusted one for the transfers that follow.
+        (SELECT COUNT(*) FROM bank_transfers WHERE from_account_id = ?1 AND to_account_id = ?2 AND kind = 'transfer' AND status = 'completed' AND completed_at <= ?3) AS paidBefore,
         (SELECT COUNT(*) FROM watchlist WHERE account_id = ?2) AS flagged,
         (SELECT created_at FROM accounts WHERE id = ?2) AS payeeCreated,
         (SELECT COUNT(DISTINCT from_account_id) FROM bank_transfers WHERE to_account_id = ?2 AND kind = 'transfer' AND status = 'completed' AND completed_at > ?3) AS distinctSenders,
@@ -56,8 +58,9 @@ export async function gatherFacts(db, { transfer, account, userId, session, feat
   const inbound = rows[4].results[0];
   const done = recent.filter(row => row.status === 'completed');
   const lastHour = recent.filter(row => row.at > now - HOUR);
-  // Gaps between this account's recent attempts, this one included; the engine reads their regularity.
-  const times = [...lastHour.map(row => row.at), now];
+  // Gaps between this account's last attempts, this one included; the engine reads their regularity.
+  // Only the latest five gaps, so an earlier slow stretch cannot hide a metronome that started since.
+  const times = [...lastHour.map(row => row.at), now].slice(-6);
   const gaps = times.slice(1).map((time, i) => time - times[i]);
   const mean = gaps.reduce((sum, gap) => sum + gap, 0) / gaps.length;
   const since = at => at == null ? null : now - at;
@@ -79,7 +82,7 @@ export async function gatherFacts(db, { transfer, account, userId, session, feat
       sumToPayee24h: done.filter(row => row.payee === to).reduce((sum, row) => sum + row.amount, 0),
       msSincePrevOut: recent.length ? now - recent[recent.length - 1].at : null,
       cadenceCv: gaps.length >= 4 && mean > 0 ? Math.sqrt(gaps.reduce((sum, gap) => sum + (gap - mean) ** 2, 0) / gaps.length) / mean : null,
-      alerts1h: lastHour.filter(row => ['verify', 'hold', 'block'].includes(row.action)).length
+      alerts1h: lastHour.filter(row => ['step_up', 'verify', 'hold', 'block'].includes(row.action)).length
     },
     session: {
       msSincePasswordChange: since(scalar.passwordChanged), msSincePinChange: since(scalar.pinChanged),

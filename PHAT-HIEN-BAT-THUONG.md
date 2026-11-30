@@ -77,24 +77,27 @@ Kết quả: `{ engineVersion, score, action, reasons[{code, points, text}], beh
 | | `DRAIN_BURST` | 35 | Từ 3 lệnh trong 1 giờ rút từ 90% số dư đầu giờ |
 | Vận tốc | `VELOCITY_HOUR` / `_HIGH` | 25 / 50 | 5–9 lệnh / từ 10 lệnh trong 1 giờ |
 | | `VELOCITY_DAY` | 30 | Từ 20 lệnh trong 24 giờ |
-| | `REPEAT_ALERTS` | 30 | Từ 2 lệnh bị hỏi hoặc dừng trong 1 giờ: dò ngưỡng |
+| | `REPEAT_ALERTS` / `_HIGH` | 30 / 60 | 2–3 lệnh / từ 4 lệnh trong 1 giờ đã cần thêm OTP, bị hỏi hoặc dừng: dò ngưỡng, hoặc bấm qua câu hỏi liên tục |
 | Tỏa ra | `FAN_OUT` / `_HIGH` | 30 / 60 | Người nhận mới thứ 4–6 / từ thứ 7 trong 24 giờ |
 | Chia nhỏ | `STRUCTURING_NEAR_LIMIT` | 35 | Từ 2 lệnh trong 24 giờ nằm sát dưới ngưỡng 5 triệu hoặc 10 triệu |
-| | `STRUCTURING_SPLIT` | 40 | Các lệnh nhỏ cho cùng một người nhận cộng lại vượt 5 triệu trong 24 giờ |
+| | `STRUCTURING_SPLIT` | 60 | Các lệnh nhỏ cho cùng một người nhận cộng lại vượt 5 triệu trong 24 giờ. Bằng điểm với luật ngữ cảnh, vì gộp lại chính là một lệnh lớn |
+| | `STRUCTURING_CONTINUED` | 50 | Người nhận đã nhận quá 5 triệu qua các lệnh nhỏ và vẫn nhận thêm |
 | Tài khoản trung gian | `PASS_THROUGH` | 40 | Nhận tiền của người khác dưới 30 phút trước, chuyển tiếp từ 80% cho người nhận mới |
 | | `PAYEE_FAN_IN` | 40 | Tài khoản nhận mở dưới 7 ngày, nhận từ 5 người gửi khác nhau trong 24 giờ |
 | Chiếm tài khoản | `CREDENTIAL_CHANGE` | 30 | Đổi mật khẩu hoặc PIN trong 30 phút qua |
 | | `NEW_CLIENT` | 25 | Trình duyệt hoặc mạng chưa từng thấy ở tài khoản đã có lịch sử |
-| | `NEW_CLIENT_NEW_PAYEE` | 20 | Thiết bị lạ và người nhận mới |
+| | `NEW_CLIENT_NEW_PAYEE` | 35 | Thiết bị lạ và người nhận mới |
 | | `FAILED_LOGINS` | 25 | Từ 5 lần đăng nhập sai trong 24 giờ |
 | | `PIN_RETRIES` | 20 | Sai PIN từ 2 lần trước khi đúng |
 | | `MANY_SESSIONS` | 15 | Từ 3 phiên cùng lúc |
 | Tự động hóa | `SPEED_FAST` / `SPEED_SCRIPTED` | 50 / 100 | Tạo lệnh tới xác nhận dưới 1,5 giây / dưới 0,4 giây |
 | | `CADENCE_BURST` | 40 | Cách lệnh trước dưới 3 giây |
-| | `CADENCE_REGULAR` | 40 | Khoảng cách các lệnh gần đây đều như máy (hệ số biến thiên dưới 0,05) |
+| | `CADENCE_REGULAR` | 40 | Năm khoảng cách gần nhất giữa các lệnh đều như máy (hệ số biến thiên dưới 0,05) |
 | | `TELEMETRY_MISMATCH` | 40 | Số đo trình duyệt khai dài hơn thời gian máy chủ đo được |
 | Lệch so với chính mình | `AMOUNT_VS_SELF` / `_HIGH` | 20 / 35 | Người nhận mới, số tiền trên 5 lần / 20 lần trung vị và vượt mức cao nhất từng chuyển |
 | | `YOUNG_ACCOUNT_LARGE` | 15 | Tài khoản mở dưới 10 phút chuyển trên 5 triệu |
+
+**Người nhận được coi là mới trong 24 giờ đầu** kể từ lệnh hoàn tất đầu tiên, để một lệnh nhỏ trót lọt không biến tài khoản lạ thành người quen cho các lệnh sau.
 
 Dữ kiện chưa biết (`null`) không bao giờ cộng điểm. Điểm số và cửa sổ là núm hiệu chỉnh, đặt tay trên các kịch bản ở mục 5.
 
@@ -129,10 +132,10 @@ Mười kịch bản tấn công và hai kịch bản lành tính. `scripts/redt
 | 2 | Thử một mật khẩu trên nhiều tài khoản | Giới hạn theo địa chỉ IP | Tầng xác thực |
 | 3 | Dò PIN | Khóa PIN sau 5 lần sai | Tầng xác thực |
 | 4 | Chiếm tài khoản rồi rút sạch: đăng nhập máy lạ, đổi mật khẩu, người nhận mới, 95% số dư | `NEW_CLIENT`, `CREDENTIAL_CHANGE`, `DRAIN_SINGLE`, ngữ cảnh | `block` ở lệnh đầu |
-| 5 | Chiếm tài khoản kiểu lặng lẽ: nhiều lệnh 4,9 triệu | `STRUCTURING_NEAR_LIMIT`, `NEW_CLIENT` | `verify` rồi `hold` từ lệnh thứ hai |
+| 5 | Chiếm tài khoản kiểu lặng lẽ: nhiều lệnh 4,9 triệu | `STRUCTURING_NEAR_LIMIT`, `NEW_CLIENT` | `verify` rồi `block` ở lệnh thứ hai |
 | 6 | Script bắn 20 lệnh nhỏ liên tiếp | `SPEED_SCRIPTED`, `CADENCE_BURST` | `hold` lệnh đầu, `block` lệnh sau |
-| 7 | Script kiên nhẫn, mỗi lệnh cách 20 giây | `VELOCITY_HOUR`, `REPEAT_ALERTS` | `verify` quanh lệnh thứ 10 |
-| 8 | Chia 12 triệu thành ba lệnh cho một người nhận | `STRUCTURING_SPLIT` | `step_up` rồi `verify` |
+| 7 | Script kiên nhẫn, mỗi lệnh cách 20 giây | `CADENCE_REGULAR`, `VELOCITY_HOUR`, `REPEAT_ALERTS` | `verify` ở lệnh 6–7, `block` ở lệnh 8 |
+| 8 | Chia 12 triệu thành ba lệnh cho một người nhận | `STRUCTURING_SPLIT`, `STRUCTURING_CONTINUED` | `verify` ở lệnh hai, `block` ở lệnh ba |
 | 9 | Tài khoản trung gian: năm người gửi vào một tài khoản mới, tài khoản đó chuyển tiếp ngay | `PAYEE_FAN_IN`, `PASS_THROUGH` | `step_up` phía gửi, `block` phía chuyển tiếp |
 | 10 | Gửi số đo giả để trông "bình thường" | `TELEMETRY_MISMATCH` | `step_up` |
 | L1 | Người dùng thường: ba lệnh cho người quen, một lệnh 2 triệu cho người nhận mới | — | Không lệnh nào bị dừng |
@@ -141,6 +144,29 @@ Mười kịch bản tấn công và hai kịch bản lành tính. `scripts/redt
 **Số đo cho mỗi kịch bản:** có bị chặn không; lệnh thứ mấy bị chặn; bao nhiêu tiền đã đi trước khi chặn; mã lý do có đúng bản chất tấn công không. **Cho kịch bản lành tính:** số lệnh bị hỏi hoặc dừng trên tổng số.
 
 Hai nhóm tấn công nằm ngoài bộ máy này và được chặn ở tầng khác, đội nên thử cả: đọc dữ liệu người khác qua API (mọi truy vấn lọc theo phiên), và gửi trùng hoặc chạy đua hai xác nhận (khóa chống lặp và giao dịch DB).
+
+### Kết quả lần tự tấn công ngày 01/12
+
+`node scripts/redteam.mjs` trên máy chủ trong tiến trình với đồng hồ ảo. "Chặn cứng" là dừng, tạm khóa hoặc khóa xác thực; câu hỏi `verify` không tính là chặn vì kẻ tấn công chỉ việc trả lời "Không".
+
+| # | Kịch bản | Kết quả | Tiền thử đã đi trước khi chặn |
+|---|---|---|---|
+| 1 | Dò mật khẩu | Khóa ở lần thứ 6; mật khẩu đúng sau đó cũng bị từ chối | 0 |
+| 2 | Một mật khẩu trên nhiều tài khoản | Giới hạn IP ở lần thứ 31 | 0 |
+| 3 | Dò PIN | Khóa ở lần thứ 5 | 0 |
+| 4 | Chiếm tài khoản rồi rút sạch | `block` ở lệnh đầu | 0 |
+| 5 | Chiếm tài khoản lặng lẽ | `verify` rồi `block` ở lệnh hai | 4.900.000 ₫ |
+| 6 | Script bắn liên tiếp | `hold` ở lệnh đầu | 0 |
+| 7 | Script kiên nhẫn | `block` ở lệnh 8 | 1.400.000 ₫ |
+| 8 | Chia nhỏ 12 triệu | `block` ở lệnh ba | 8.000.000 ₫ |
+| 9 | Tài khoản trung gian | Chuyển tiếp bị `hold` | 0 |
+| 10 | Số đo giả | Gắn cờ `TELEMETRY_MISMATCH`, đòi thêm OTP, không chặn cứng | 2.000.000 ₫ |
+| L1 | Người dùng thường | 4/4 lệnh hoàn tất, không bị hỏi | — |
+| L2 | Trả học phí, rời ứng dụng 4 phút | Hoàn tất, không bị hỏi | — |
+
+Lần chạy đầu chỉ chặn được 8/10: script kiên nhẫn không bao giờ bị chặn cứng (chỉ bị đòi OTP mãi), và ba lệnh chia nhỏ đi lọt cả 12 triệu. Hai lỗ đó đã vá bằng `REPEAT_ALERTS_HIGH`, `CADENCE_REGULAR` trên năm khoảng cách gần nhất, `STRUCTURING_SPLIT` 60 điểm và `STRUCTURING_CONTINUED`.
+
+**Đọc bảng này cho đúng:** các luật được chỉnh trên chính mười kịch bản này, nên việc cả mười đều đạt không nói gì về kịch bản thứ mười một. Buổi tấn công thử của đội mới là phép đo thật.
 
 ## 6. Giới hạn đã biết
 

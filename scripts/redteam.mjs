@@ -24,7 +24,7 @@ if (remote) {
   Date.now = () => realNow() + offset;            // virtual clock: wait() just moves it forward
   const { default: worker } = await import('../dist/server/index.js');
   const { localDb } = await import('./local-db.mjs');
-  const env = { DB: localDb() };
+  const env = { DB: localDb(), BANK_SECRET: crypto.randomUUID() + crypto.randomUUID() };
   send = (path, init) => worker.fetch(new Request('https://redteam.test' + path, init), env, { waitUntil() {} });
 }
 const wait = ms => remote ? new Promise(resolve => setTimeout(resolve, ms)) : void (offset += ms);
@@ -110,13 +110,14 @@ async function campaign(payments) {
     moved: log.reduce((sum, item) => sum + item.moved, 0),
     asked: log.filter(item => item.asked).length, steppedUp: log.filter(item => item.steppedUp).length,
     actions: log.map(item => item.action).join(' → '),
-    codes: [...new Set(log.flatMap(item => item.codes))].join(', ')
+    codes: [...new Set(log.flatMap(item => item.codes))].join(', '),
+    errors: [...new Set(log.map(item => item.error).filter(Boolean))].join(' | ')
   };
 }
 // A customer with some ordinary history: three small payments to one friend.
 async function settled(label) {
   const victim = await register(label), friend = await register(label + 'f');
-  for (const amount of [300000, 450000, 250000]) { await pay(victim, friend.account.number, amount); await wait(40 * MIN); }
+  for (const amount of [300000, 450000, 250000]) { await pay(victim, friend.account.number, amount); await wait(10 * MIN); }   // under the 15-minute idle timeout
   return { victim, friend };
 }
 
@@ -186,7 +187,7 @@ const scenarios = {
     const { victim, friend } = await settled('calm'), shop = await register('shop');
     const runs = [];
     for (const [to, amount] of [[friend, 500000], [friend, 1200000], [shop, 2000000], [friend, 350000]]) {
-      runs.push(await pay(victim, to.account.number, amount, { think: 25000 })); await wait(25 * MIN);
+      runs.push(await pay(victim, to.account.number, amount, { think: 25000 })); await wait(12 * MIN);
     }
     return { stopped: runs.some(item => item.state !== 'completed'), attempts: runs.length, moved: runs.reduce((sum, item) => sum + item.moved, 0), asked: runs.filter(item => item.asked).length, steppedUp: runs.filter(item => item.steppedUp).length, actions: runs.map(item => item.action).join(' → '), codes: [...new Set(runs.flatMap(item => item.codes))].join(', ') };
   }],
@@ -213,6 +214,7 @@ for (const [id, [name, kind, run]] of Object.entries(scenarios)) {
     : `  ${outcome.stopped ? 'BỊ DỪNG' : 'hoàn tất'} · ${outcome.attempts} lệnh · bị hỏi ${outcome.asked} · thêm OTP ${outcome.steppedUp} · đã chuyển ${vnd(outcome.moved)}`);
   console.log('  diễn biến: ' + outcome.actions);
   if (outcome.codes) console.log('  mã lý do: ' + outcome.codes);
+  if (outcome.errors) console.log('  máy chủ trả lời: ' + outcome.errors);
 }
 console.log(`\n${failures ? failures + ' kịch bản chưa đạt.' : 'Mọi kịch bản đạt.'} ${remote ? 'Máy chủ: ' + remote : 'Máy chủ trong tiến trình, đồng hồ ảo.'}`);
 process.exitCode = failures ? 1 : 0;
