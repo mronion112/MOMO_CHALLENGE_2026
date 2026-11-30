@@ -91,8 +91,9 @@ try {
  const locked=await member(),lt=await draft(locked.account,relative.number);
  for(let i=1;i<=5;i++)await assert.rejects(api.confirmTransfer(lt.id,{pin:'000001',features:null}),e=>e.status===(i===5?423:401)&&e.remainingAttempts===5-i&&(i<5||e.lockedUntil>now));
  await assert.rejects(api.requestOtp(t.id),e=>e.status===404);
- for(let i=0;i<30;i++)await api.lookup(relative.number);
- await assert.rejects(api.lookup(relative.number),e=>e.status===429&&api.errorMessage(e)==='Thao tác quá nhanh');
+ // Lookups share one per-minute budget with transfer creation and contacts, so earlier drafts count too.
+ let limited=null;for(let i=0;i<31&&!limited;i++)await api.lookup(relative.number).catch(e=>{limited=e;});
+ assert.ok(limited&&limited.status===429&&api.errorMessage(limited)==='Thao tác quá nhanh');
  assert.deepEqual(await api.beneficiaries.list(),[]);assert.ok(Array.isArray(await api.notifications.list()));assert.ok(Array.isArray((await api.cases.list()).cases));
  await api.logout();await assert.rejects(api.me(),e=>e.status===401);assert.equal(jar.has('nhip_an_session'),false);
  console.log('PASS API thật: auth/me/lookup/OTP, 5 risk actions, verify yes → held, ledger/topup, retry network/503, PIN lock/429/logout; beneficiaries CRUD, notifications/read, cases/timeline/compare/review/scope.');
