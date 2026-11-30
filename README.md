@@ -35,6 +35,25 @@ node scripts/dev.mjs
 
 Mở `http://127.0.0.1:8787`. Máy chủ phát triển dùng SQLite trong bộ nhớ. Bản trực tuyến đóng gói giao diện và Worker vào một mô-đun, lưu trạng thái bằng D1. Lược đồ và migration ở `drizzle/`. Hợp đồng API, cookie phiên và khóa chống lặp nằm trong [hợp đồng v1](contracts/v1.md).
 
+## Backend ngân hàng v2 (A1–A6, chưa triển khai công khai)
+
+`npm run build` đóng gói `/v2/*` cùng `/v1/*` và các tệp tĩnh. Router v2 đã có auth, tài khoản/sao kê, nạp thử, chuyển tiền với PIN/OTP và thang rủi ro, directory/otp-inbox. `/bank.html` hiện vẫn dùng adapter mock của lane C; cần nối adapter sang [hợp đồng v2](contracts/v2.md). API danh bạ, thông báo và bàn chuyên viên thuộc lượt tiếp theo.
+
+Binding bắt buộc khi dùng DB lâu dài: `DB` và `BANK_SECRET` (ít nhất 32 ký tự, tạo bằng bộ sinh ngẫu nhiên mật mã, lưu trong secret của nền tảng). Giữ BANK_SECRET ổn định suốt vòng đời DB: nó bảo vệ đối chiếu retry và tái sinh OTP, chưa có keyring để xoay khóa. Không ghi khóa vào mã nguồn, DB hoặc log. `scripts/dev.mjs` dùng DB trong bộ nhớ và sinh khóa ngẫu nhiên chỉ sống trong tiến trình; có thể truyền BANK_SECRET qua môi trường. Máy chủ dev trả riêng cả hai Set-Cookie của v2.
+
+Password/PIN dùng Web Crypto PBKDF2-HMAC-SHA256, salt 16 byte, PHC có phiên bản. `PBKDF2_ITERATIONS` mặc định **100.000, dưới mức 600.000 vòng OWASP được nêu trong kế hoạch**. Chưa có phép đo trên nền tảng triển khai; không suy số CPU Worker từ máy này. Đổi số vòng sẽ rehash password khi login đúng và PIN khi confirm đúng. Denylist 200 mục chọn tay (mật khẩu phổ biến và biến thể), không phải bảng top 200 từ khảo sát.
+
+Phép đo đơn tại máy Windows / Node 24.14.1 bằng `node scripts/bench-hash.mjs` ngày 01/12/2026:
+
+| Vòng | Thời gian thực | CPU tiến trình |
+|---|---:|---:|
+| 100.000 | 25,46 ms | 31,00 ms |
+| 600.000 | 70,64 ms | 62,00 ms |
+
+Kiểm tra: `node scripts/smoke-v2.mjs`, `node scripts/schema-check.mjs`, `node risk/engine.test.mjs` bên cạnh smoke v1 và Android QA. Smoke v2 chạy bản dựng thật với localDb, điều khiển đồng hồ máy chủ để kiểm TTL/nhịp nhanh mà không sửa dữ kiện trong DB; mỗi mức continue/step_up/verify/hold/block có ca riêng. Cuối bài kiểm tổng nợ bằng tổng có, không có bút toán ở lệnh chưa completed. Trên sandbox Windows chặn pipe của Node, build tự dùng CLI esbuild đã cài với stdio kế thừa; không thêm phụ thuộc.
+
+Migration `drizzle/0001_bank.sql` đã sửa trực tiếp vì chưa triển khai: thêm risk_json bất biến sau draft, restricted_until thay đổi được, cho nâng yêu cầu OTP khi draft. Áp theo thứ tự 0000 rồi 0001 trên DB mới; không áp lại 0001 vào DB local đã dùng bản A0. Dùng DB mới cho thử nghiệm này, không xóa DB v1. Chưa phát hành hay đổi URL công khai.
+
 ## Dữ liệu và công cụ
 
 Đã đánh giá offline nhịp gõ trên dữ liệu smartphone công khai của 110 người, với 64 người dành riêng cho test. Các mô hình chỉ dùng nhịp gõ đầu phiên có AUROC 0,492–0,500 để phân biệt hai điều kiện gõ trên nhóm này. Đây là thí nghiệm riêng về áp lực thời gian. [Khảo sát, kết quả và cách chạy lại](evaluation/public-data-survey.md)

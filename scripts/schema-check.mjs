@@ -149,6 +149,27 @@ try {
   await assert.rejects(run("INSERT INTO watchlist VALUES ('a-test', 'Không phải mẫu', 'sandbox-fixture')"), /WATCHLIST_FIXTURE_ONLY/);
   await assertBalanced();
   assert.deepEqual(await rows('PRAGMA foreign_key_check'), []);
+  // A2/A5: restriction is mutable; risk is written only on leaving draft, once.
+  await run('UPDATE accounts SET restricted_until=? WHERE id=?', now+900000, 'a-test');
+  assert.equal(await scalar('SELECT restricted_until AS n FROM accounts WHERE id=?','a-test'),now+900000);
+  await run("UPDATE accounts SET restricted_until=NULL WHERE id='a-test'");
+  await assert.rejects(run("UPDATE accounts SET restricted_until=-1 WHERE id='a-test'"),/CHECK constraint failed/);
+  await assert.rejects(run("UPDATE accounts SET number='990000000036' WHERE id='a-test'"),/IMMUTABLE_ACCOUNT/);
+  await draftStatement('t-risk',1).run();
+  await assert.rejects(run("UPDATE bank_transfers SET risk_json='{}' WHERE id='t-risk'"),/IMMUTABLE_TRANSFER/);
+  await run("UPDATE bank_transfers SET otp_required=1 WHERE id='t-risk'");
+  await assert.rejects(run("UPDATE bank_transfers SET otp_required=0 WHERE id='t-risk'"),/IMMUTABLE_TRANSFER/);
+  await assert.rejects(run("UPDATE bank_transfers SET status='held',risk_json='broken-json' WHERE id='t-risk'"),/CHECK constraint failed/);
+  const risk = JSON.stringify({engineVersion:'schema-test',score:100,action:'hold',reasons:[]});
+  await run("UPDATE bank_transfers SET status='held',risk_json=? WHERE id='t-risk'",risk);
+  await assert.rejects(run("UPDATE bank_transfers SET risk_json=NULL WHERE id='t-risk'"),/IMMUTABLE_TRANSFER/);
+  await assert.rejects(run("UPDATE bank_transfers SET risk_json='{}' WHERE id='t-risk'"),/IMMUTABLE_TRANSFER/);
+  await assert.rejects(run("UPDATE bank_transfers SET risk_json='{}' WHERE id='t-held'"),/IMMUTABLE_TRANSFER/);
+  await draftStatement('t-risk-verify',1).run();
+  await run("UPDATE bank_transfers SET status='verify',risk_json=?,context_json=?,features_json='null',assessment_json=?,pin_verified_at=? WHERE id='t-risk-verify'",risk,context,assessment,now);
+  await assert.rejects(run("UPDATE bank_transfers SET risk_json='{}' WHERE id='t-risk-verify'"),/IMMUTABLE_TRANSFER/);
+  await assert.rejects(run("UPDATE bank_transfers SET otp_required=1 WHERE id='t-risk-verify'"),/IMMUTABLE_TRANSFER/);
+  console.log('PASS restricted_until mutable/validated, risk_json valid/one-shot/immutable and monotonic draft OTP');
   console.log('PASS 12 tables, seeds/Luhn, atomic completion, balances, double-entry, duplicate completion, insufficient funds/batch rollback, late audit rollback, states, immutability and system topup');
 } finally { db.close(); }
 

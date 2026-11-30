@@ -1,4 +1,7 @@
-import { assess, explain } from '../risk/index.js';
+import { HttpError, reject, json, shape, member, readJSON, checkRequest } from './lib/http.js';
+import { Write } from './lib/idempotency.js';
+import { evaluate, featuresInput } from './lib/evaluate.js';
+import { explain } from '../risk/index.js';
 
 /* Ví thử, không xử lý tiền thật. Binding D1: env.DB.
  * Cookie và dữ liệu hết hạn sau 24 giờ; dọn dữ liệu hết hạn khi tạo phiên mới.
@@ -25,29 +28,10 @@ import { assess, explain } from '../risk/index.js';
  */
 
 const DAY = 86400000;
-const BODY_LIMIT = 16384;
 const START_BALANCE = 20000000;
 const COOKIE = 'nhip_an_guest';
 const RECIPIENTS = ['friend', 'tuition', 'new'];
 const REVIEWS = ['checked', 'follow_up', 'false_alarm'];
-const FEATURE_LIMITS = { reviewVisibleMs: DAY, editReturns: 10000, hiddenCount: 10000, hiddenMs: DAY };
-const FEATURE_KEYS = Object.keys(FEATURE_LIMITS);
-const PHASE_LIMITS = Object.freeze({ amountVisibleMs: DAY, amountPauseCount: 17280, reviewVisibleMs: DAY, reviewPauseCount: 17280 });
-
-class HttpError extends Error {
-  constructor(status, message) { super(message); this.status = status; }
-}
-const reject = (status, message) => { throw new HttpError(status, message); };
-const errorBody = message => JSON.stringify({ error: message });
-function rawJSON(body, status = 200, extra = {}) {
-  return new Response(body, { status, headers: {
-    'Content-Type': 'application/json; charset=utf-8',
-    'Cache-Control': 'no-store',
-    'X-Content-Type-Options': 'nosniff',
-    ...extra,
-  } });
-}
-const json = (value, status = 200, headers) => rawJSON(JSON.stringify(value), status, headers);
 const statement = (db, sql, args = []) => db.prepare(sql).bind(...args);
 const id = () => crypto.randomUUID();
 function token() {
@@ -64,122 +48,15 @@ function cookieToken(request) {
   const value = matches[0].slice(COOKIE.length + 1);
   return /^[a-f0-9]{64}$/.test(value) ? value : null;
 }
-function shape(value, keys) {
-  if (!value || typeof value !== 'object' || Array.isArray(value) ||
-      Object.keys(value).length !== keys.length ||
-      !keys.every(k => Object.prototype.hasOwnProperty.call(value, k))) {
-    reject(400, 'Dữ liệu thiếu trường hoặc có trường không được phép.');
-  }
-}
-function member(value, allowed) {
-  if (!allowed.includes(value)) reject(400, 'Giá trị không hợp lệ.');
-}
 function contextInput(value) {
   shape(value, ['newPayee', 'amountBand']);
   if (typeof value.newPayee !== 'boolean') reject(400, 'Ngữ cảnh không hợp lệ.');
   member(value.amountBand, ['low', 'medium', 'high']);
   return value;
 }
-function featuresInput(value) {
-  if (value === null) return null;
-  const hasPhase = value !== undefined && typeof value === 'object' &&
-    Object.prototype.hasOwnProperty.call(value, 'phase');
-  shape(value, hasPhase ? [...FEATURE_KEYS, 'phase'] : FEATURE_KEYS);
-  const normalized = {};
-  for (const name of FEATURE_KEYS) {
-    const number = value[name];
-    if (number !== null && (!Number.isSafeInteger(number) || number < 0)) {
-      reject(400, 'Chỉ số hành vi phải là số nguyên an toàn không âm hoặc null.');
-    }
-    normalized[name] = number === null ? null : Math.min(number, FEATURE_LIMITS[name]);
-  }
-  if (hasPhase) {
-    shape(value.phase, Object.keys(PHASE_LIMITS));
-    normalized.phase = {};
-    for (const [name, maximum] of Object.entries(PHASE_LIMITS)) {
-      const number = value.phase[name];
-      if (!Number.isSafeInteger(number) || number < 0 || number > maximum) {
-        reject(400, 'Chỉ số pha phải là số nguyên trong giới hạn cho phép.');
-      }
-      normalized.phase[name] = number;
-    }
-  }
-  return normalized;
-}
 function walletContext(transfer) {
   return { newPayee: transfer.recipient !== 'friend',
     amountBand: transfer.amount <= 500000 ? 'low' : transfer.amount <= 5000000 ? 'medium' : 'high' };
-}
-function evaluate(context, features, policy = 'combined') {
-  try {
-    const result = assess(structuredClone(context), structuredClone(features), policy);
-    shape(result, ['action', 'coverage', 'reasons', 'modelVersion', 'policyVersion', 'score']);
-    member(result.action, ['continue', 'verify']);
-    member(result.coverage, ['sufficient', 'insufficient']);
-    if (!Array.isArray(result.reasons) || result.reasons.length < 1 || result.reasons.length > 16 ||
-        !result.reasons.every(v => typeof v === 'string' && v.trim().length > 0 && v.length <= 1000) ||
-        !['modelVersion', 'policyVersion'].every(k => typeof result[k] === 'string' &&
-          result[k].trim().length > 0 && result[k].length <= 128) ||
-        !(result.score === null || (typeof result.score === 'number' && Number.isFinite(result.score) &&
-          result.score >= 0 && result.score <= 1)) ||
-        (result.coverage === 'sufficient' && (policy === 'baseline' || features === null ||
-          !FEATURE_KEYS.some(k => Object.prototype.hasOwnProperty.call(features, k) &&
-            Number.isSafeInteger(features[k]) && features[k] >= 0)))) {
-      throw new Error('Invalid assessment');
-    }
-    return { assessment: JSON.parse(JSON.stringify(result)), failed: false };
-  } catch {
-    return { failed: true, assessment: {
-      action: 'verify', coverage: 'insufficient', score: null,
-      modelVersion: 'unavailable', policyVersion: 'fallback-v1',
-      reasons: ['Tạm giữ vì dịch vụ đánh giá chưa khả dụng.'],
-    } };
-  }
-}
-function canonical(value) {
-  if (Array.isArray(value)) return '[' + value.map(canonical).join(',') + ']';
-  if (value !== null && typeof value === 'object') {
-    return '{' + Object.keys(value).sort().map(k => JSON.stringify(k) + ':' + canonical(value[k])).join(',') + '}';
-  }
-  return JSON.stringify(value);
-}
-async function readJSON(request) {
-  if ((request.headers.get('Content-Type') || '').split(';')[0].trim().toLowerCase() !== 'application/json') {
-    reject(400, 'Yêu cầu Content-Type application/json.');
-  }
-  if (Number(request.headers.get('Content-Length')) > BODY_LIMIT) reject(413, 'Nội dung quá lớn.');
-  const reader = request.body?.getReader();
-  if (!reader) reject(400, 'Thiếu nội dung JSON.');
-  const chunks = [];
-  let length = 0;
-  try {
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      length += value.byteLength;
-      if (length > BODY_LIMIT) {
-        await reader.cancel();
-        reject(413, 'Nội dung quá lớn.');
-      }
-      chunks.push(value);
-    }
-  } finally { reader.releaseLock(); }
-  const bytes = new Uint8Array(length);
-  let offset = 0;
-  for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
-  let parsed;
-  try { parsed = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes)); }
-  catch { reject(400, 'Nội dung JSON không hợp lệ.'); }
-  // Giới hạn độ sâu để canonical không làm tràn ngăn xếp.
-  const pending = [[parsed, 0]];
-  while (pending.length) {
-    const [value, depth] = pending.pop();
-    if (depth > 12) reject(400, 'Dữ liệu lồng quá sâu.');
-    if (value && typeof value === 'object') {
-      for (const child of Object.values(value)) pending.push([child, depth + 1]);
-    }
-  }
-  return parsed;
 }
 async function authenticate(db, request, now, optional = false) {
   const secret = cookieToken(request);
@@ -223,63 +100,6 @@ async function session(db, request, url, body, now) {
   return json({ balance: START_BALANCE, workspaceId }, 200, { 'Set-Cookie': cookie });
 }
 
-// Một batch D1 là một giao dịch. Chỉ request sở hữu nonce được sửa dữ liệu.
-// Phản hồi được tạo bằng SQL trong cùng giao dịch, kể cả số dư và lỗi nghiệp vụ.
-class Write {
-  constructor(db, workspaceId, path, key, body, now) {
-    this.db = db;
-    this.workspaceId = workspaceId;
-    this.path = path;
-    this.key = key;
-    this.body = canonical(body);
-    this.owner = id();
-    this.scope = [workspaceId, path, key, this.owner];
-    this.where = `workspace_id = ? AND method = 'POST' AND path = ? AND request_key = ? AND owner = ? AND http_status IS NULL`;
-    this.gate = `EXISTS (SELECT 1 FROM idempotency WHERE ${this.where})`;
-    this.operations = [statement(db, `INSERT INTO idempotency
-      (workspace_id, method, path, request_key, request_body, owner, created_at)
-      VALUES (?, 'POST', ?, ?, ?, ?, ?) ON CONFLICT(workspace_id, method, path, request_key) DO NOTHING`,
-      [workspaceId, path, key, this.body, this.owner, new Date(now).toISOString()])];
-  }
-  lookup() {
-    return statement(this.db, `SELECT request_body, http_status, response FROM idempotency
-      WHERE workspace_id = ? AND method = 'POST' AND path = ? AND request_key = ?`,
-      [this.workspaceId, this.path, this.key]);
-  }
-  replay(row) {
-    if (!row) return null;
-    if (row.request_body !== this.body) reject(409, 'Khóa chống lặp đã được dùng với nội dung khác.');
-    if (row.http_status === null || row.response === null) reject(409, 'Yêu cầu đang xử lý, hãy thử lại cùng khóa.');
-    return rawJSON(row.response, row.http_status);
-  }
-  fail(status, message, predicate, args = []) {
-    this.operations.push(statement(this.db, `UPDATE idempotency SET http_status = ?, response = ?
-      WHERE ${this.where} AND (${predicate})`, [status, errorBody(message), ...this.scope, ...args]));
-  }
-  mutate(sql, args = []) {
-    this.operations.push(statement(this.db, `${sql} AND ${this.gate}`, [...args, ...this.scope]));
-  }
-  async finish(status, responseSQL, args = []) {
-    this.operations.push(statement(this.db, `UPDATE idempotency SET http_status = ?, response = (${responseSQL})
-      WHERE ${this.where}`, [status, ...args, ...this.scope]));
-    this.operations.push(this.lookup());
-    const results = await this.db.batch(this.operations);
-    const row = results[results.length - 1].results[0];
-    if (!row) throw new Error('Missing committed response');
-    return this.replay(row);
-  }
-  requireTransfer(transferId) {
-    this.fail(404, 'Không tìm thấy hồ sơ.',
-      'NOT EXISTS (SELECT 1 FROM transfers WHERE workspace_id = ? AND id = ?)', [this.workspaceId, transferId]);
-  }
-  transferResult(transferId, assessment = true, status = 200) {
-    return this.finish(status, `SELECT json_object('id', t.id, 'status', t.status, 'balance', w.balance
-      ${assessment ? ", 'assessment', json(t.assessment_json)" : ''})
-      FROM transfers t JOIN workspaces w ON w.id = t.workspace_id WHERE t.workspace_id = ? AND t.id = ?`,
-      [this.workspaceId, transferId]);
-  }
-}
-
 async function handle(request, env) {
   const url = new URL(request.url);
   const path = url.pathname;
@@ -290,12 +110,7 @@ async function handle(request, env) {
   const known = (method === 'POST' && (['/v1/session', '/v1/transfers', '/v1/assessments'].includes(path) || transferRoute || caseRoute)) ||
     (method === 'GET' && (path === '/v1/cases' || assessmentRoute));
   if (!known) reject(404, 'Không tìm thấy đường dẫn.');
-  if (url.protocol !== 'https:' && !(url.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname))) {
-    reject(403, 'Vui lòng sử dụng HTTPS.');
-  }
-  if (method === 'POST' && request.headers.has('Origin') && request.headers.get('Origin') !== url.origin) {
-    reject(403, 'Nguồn yêu cầu không được phép.');
-  }
+  checkRequest(request, url);
   const body = method === 'POST' ? await readJSON(request) : null;
   const db = env.DB;
   const now = Date.now();
