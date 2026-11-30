@@ -1,0 +1,20 @@
+<resources>
+    <item type="id" name="step_title"/>
+    <item type="id" name="consent"/>
+    <item type="id" name="open_wallet"/>
+    <item type="id" name="choose_transfer"/>
+    <item type="id" name="use_sample_qr"/>
+    <item type="id" name="amount"/>
+    <item type="id" name="review_amount"/>
+    <item type="id" name="authenticate_trial"/>
+    <item type="id" name="confirm_transfer"/>
+    <item type="id" name="open_invoice"/>
+    <item type="id" name="close_invoice"/>
+    <item type="id" name="edit_amount"/>
+    <item type="id" name="hold_transfer"/>
+    <item type="id" name="continue_verified"/>
+    <item type="id" name="cancel_transfer"/>
+    <item type="id" name="new_trial"/>
+    <item type="id" name="result"/>
+    <item type="id" name="evidence"/>
+</resources>

@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "package": "vn.nhipan.trial",
+  "activity": ".WalletActivity",
+  "selectorPrefix": "vn.nhipan.trial:id/",
+  "steps": [
+    {"step":"menu","title":"Ví Nhịp An","next":"open_wallet","optional":["consent"]},
+    {"step":"transfer","title":"Chuyển tiền","next":"choose_transfer"},
+    {"step":"qr","title":"Nhận diện mã QR","next":"use_sample_qr","fixture":"nhipan:trial:tuition:0000000202"},
+    {"step":"amount","title":"Nhập số tiền","input":"amount","next":"review_amount"},
+    {"step":"auth","title":"Xác thực thử","next":"authenticate_trial"},
+    {"step":"review","title":"Xem lại giao dịch","next":"confirm_transfer","optional":["open_invoice","edit_amount","cancel_transfer"]}
+  ],
+  "invoice":{"open":"open_invoice","back":"close_invoice"},
+  "verification":{"titleId":"result","title":"Kiểm tra trước khi chuyển","hold":"hold_transfer","proceed":"continue_verified"},
+  "terminal":{"titleId":"result","completed":"Đã chuyển tiền thử","held":"Đã giữ giao dịch","cancelled":"Đã hủy lượt chuyển","restart":"new_trial"},
+  "observation":{"summary":"evidence","unit":"ms","clock":"elapsedRealtime","consentDefault":false,"fastSequence":"shadow only"}
+}

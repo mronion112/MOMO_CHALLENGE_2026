@@ -2,6 +2,8 @@
 
 [Mở ví thử và bàn chuyên viên](https://nhip-an.minh-nguyen-5105.chatgpt.site)
 
+[Bản Android sáu bước, hợp đồng tích hợp và lịch làm việc tới 02/12](android/README.md)
+
 Mỗi trình duyệt được cấp một ví riêng với 20.000.000 đồng mô phỏng. Chọn người nhận, nhập số tiền rồi xem lại. Chuyển 6.000.000 đồng cho người nhận mới sẽ yêu cầu kiểm tra thêm theo chính sách ngữ cảnh. Chọn dừng để giữ lệnh, sau đó mở bàn chuyên viên để tra cùng mã ca và so sánh ba chính sách. Ví dùng người nhận hư cấu. Tùy chọn ghi số đo thao tác mặc định tắt.
 
 ## Thử ca tra hóa đơn trên điện thoại
