@@ -27,7 +27,7 @@ const fixtures = [
 
 // Pin model inputs, fitting configuration and contract for deterministic replay.
 assert.equal(PHASE_CONTRACT_VERSION, 'phase-observation-v1');
-assert.equal(PHASE_POLICY_VERSION, 'illustrative-policy-v3.1:phase-v1');
+assert.equal(PHASE_POLICY_VERSION, 'illustrative-policy-v4:phase-v1');
 assert.equal(model.modelVersion, 'illustrative-synthetic-v1:knn-iqr-v1');
 assert.equal(model.k, 3);
 assert.equal(model.thresholdMethod, 'illustrative-reference-loo-q95-times-1.25-floor-0.5');

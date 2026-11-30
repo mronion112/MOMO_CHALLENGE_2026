@@ -149,6 +149,20 @@ assert.match(assess(low, unusual).reasons[0], /Người nhận không mới/);
 assert.match(assess(high, normal).reasons[0], /dải cao/);
 assert.match(assess(low, zeros).reasons.join(' '), /bị ẩn 0 lần, tổng cộng 0 ms/);
 
+// v4: a flagged payee asks under every policy and coverage; absent or false changes nothing.
+for (const context of contexts) {
+  for (const features of [null, normal, unusual, { ...normal, phase: { amountVisibleMs: 0, amountPauseCount: 9, reviewVisibleMs: 0, reviewPauseCount: 9 } }]) {
+    for (const policy of ['baseline', 'combined', 'phase']) {
+      const plain = assess(context, features, policy);
+      assert.deepEqual(assess({ ...context, payeeFlagged: false }, features, policy), plain);
+      const flagged = assess({ ...context, payeeFlagged: true }, features, policy);
+      assert.equal(flagged.action, 'verify');
+      assert.match(flagged.reasons.join(' '), /danh sách cảnh báo mô phỏng/);
+    }
+  }
+}
+assert.throws(() => assess({ ...medium, payeeFlagged: 'yes' }, normal), TypeError);
+
 // Analyst explanation: same distance as the scorer, k nearest references, top two deviations.
 assert.equal(explain(null), null);
 assert.equal(explain({ ...normal, hiddenMs: null }), null);

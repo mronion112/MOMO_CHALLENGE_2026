@@ -1,0 +1,158 @@
+# Nhịp An · Phát hiện hành vi bất thường
+
+Soạn ngày 01/12/2026. Tài liệu này mô tả lớp phát hiện bất thường của ngân hàng số sandbox ([NGAN-HANG-SO.md](NGAN-HANG-SO.md)): các hãng lớn đang chạy gì, ta lấy được gì ở quy mô của mình, bộ máy rủi ro hoạt động ra sao, và buổi tấn công thử của đội sẽ đo nó bằng gì.
+
+Mã: [risk/engine.js](risk/engine.js), kiểm thử [risk/engine.test.mjs](risk/engine.test.mjs).
+
+## 1. Các hãng lớn đang chạy gì
+
+Tóm tắt một lượt khảo sát nguồn công khai. "Đã đọc" là đã mở trang gốc; "tóm lược" là chỉ thấy qua kết quả tìm kiếm; số liệu do hãng tự công bố thì ghi rõ.
+
+| Hãng | Mô hình | Điều đáng học |
+|---|---|---|
+| Stripe Radar | Transformer lớn học trên hàng tỷ giao dịch tạo vector cho từng thanh toán; bộ phân loại đọc vector đó. Điểm 0–99, luật chặn và hàng duyệt đặt trên điểm (đã đọc) | Mô hình cho điểm, **luật quyết định hành động**. [Bài viết](https://stripe.com/blog/the-ml-flywheel-how-we-continually-improve-our-models-to-reduce-card-testing) · [luật](https://docs.stripe.com/radar/rules) |
+| Visa, Mastercard | Mạng hồi quy (RNN) chấm từng lệnh ủy quyền trong vài mili giây đến dưới 50 ms (trang sản phẩm, thông cáo) | Chấm **trong luồng**, trước khi tiền đi. [Visa](https://www.visa.com/en-us/solutions/secure-card-payments) · [Mastercard](https://newsroom.mastercard.com/news/press/2024/february/mastercard-supercharges-consumer-protection-with-gen-ai) |
+| Monzo | Mạng nơ-ron đa nhiệm đưa vào LightGBM. Nền tảng tách ba loại kiểm soát: bộ phát hiện, bộ hành động, bộ chọn hành động; mọi lần chạy đều ghi log; luật là hàm thuần nên chạy lại trên lịch sử được (đã đọc) | **Tách phát hiện khỏi hành động**, luật thuần để thử lại. [Nền tảng](https://monzo.com/blog/build-a-reactive-fraud-prevention-platform) · [mô hình](https://monzo.com/blog/representation-learning-for-enhanced-fraud-detection) |
+| Uber Mastermind | Bộ máy luật theo từng sự kiện người dùng; điểm ML là một đặc trưng đầu vào của luật; luật mới chạy ở chế độ "chỉ ghi" trước khi "kích hoạt"; 300 luật trong khoảng 30 ms (đã đọc) | **Chạy bóng trước khi bật**. [Bài viết](https://www.uber.com/en-GB/blog/mastermind/) |
+| Revolut | Sherlock chấm dưới 50 ms, đóng băng thẻ đến khi người dùng xác nhận trong ứng dụng; mô hình nền PRAGMA là transformer trên lịch sử 26 triệu người dùng (chỉ thấy tóm lược của bên thứ ba) | Hành động là **dừng và hỏi chính chủ**. [Thông cáo](https://www.revolut.com/news/revolut_unveils_new_fleet_of_machine_learning_technology_that_has_seen_a_fourfold_reduction_in_card_fraud_and_had_offers_from_banks_/) |
+| Nubank | nuFormer: transformer học trước trên chuỗi giao dịch, ghép với đặc trưng bảng. Ứng dụng đã công bố là tín dụng và gợi ý, chưa thấy cho gian lận | Chuỗi giao dịch là dữ liệu chính. [Bài báo](https://arxiv.org/html/2507.23267v1) |
+| Featurespace | So mỗi sự kiện với **hồ sơ của chính khách hàng đó** (trang sản phẩm, không có bài kỹ thuật) | Lệch so với chính mình. [ARIC](https://www.featurespace.com/aric-risk-hub) |
+| Grab, Adyen, Ant | Mô hình trên đồ thị: bất thường đồ thị không giám sát (Grab), mạng nơ-ron đồ thị cho gian lận người bán (Adyen) | Tài khoản trung gian lộ ra ở **quan hệ**, không ở từng lệnh. [Grab](https://engineering.grab.com/graph-anomaly-model) · [Adyen](https://adyen.com/knowledge-hub/combating-marketplace-seller-fraud-with-graph-neural-networks) |
+| Feedzai | TimeSHAP giải thích mô hình chuỗi; RiskFM là mô hình nền dạng bảng mới công bố 3/2026 (thông cáo) | Mỗi quyết định phải **giải thích được**. [TimeSHAP](https://research.feedzai.com/?p=85) |
+
+Hai kết quả học thuật định hướng cho ta:
+
+- **Cửa sổ gộp giao dịch** mang phần lớn tín hiệu, và độ dài cửa sổ rất quan trọng (Whitrow và cộng sự, 2009; sổ tay Fraud Detection Handbook dùng 1, 7, 30 ngày theo từng khách hàng). [Whitrow](https://eprints.bbk.ac.uk/7462) · [Sổ tay](https://fraud-detection-handbook.github.io/fraud-detection-handbook/Chapter_3_GettingStarted/BaselineFeatureTransformation.html)
+- **Không có thuật toán bất thường không giám sát nào hơn hẳn**: ADBench so 30 thuật toán trên 57 bộ dữ liệu và kết luận không cái nào tốt hơn có ý nghĩa thống kê. [ADBench](https://arxiv.org/abs/2206.09426)
+
+## 2. Ta lấy gì, bỏ gì
+
+**Lấy** — những thứ không cần dữ liệu lịch sử lớn:
+
+1. Đặc trưng **do máy chủ tự quan sát**: sổ cái, phiên, nhật ký kiểm toán, đồng hồ máy chủ. Trình duyệt không sửa được.
+2. Cửa sổ vận tốc theo tài khoản và theo người nhận (1 giờ và 24 giờ, vì tài khoản sandbox chỉ sống vài ngày).
+3. Lệch so với chính mình: số tiền so với trung vị và mức cao nhất của chính tài khoản đó.
+4. Chồng dấu hiệu chiếm tài khoản: thiết bị lạ, vừa đổi mật khẩu hoặc PIN, người nhận mới, rút gần hết số dư.
+5. Đếm quan hệ thay cho đồ thị: số người gửi khác nhau tới một người nhận, số người nhận mới của một người gửi, tiền vào rồi ra ngay.
+6. Dấu hiệu tự động hóa đo ở máy chủ: thời gian từ tạo lệnh tới xác nhận, khoảng cách giữa các lệnh, độ đều của nhịp.
+7. Thang hành động tách khỏi phát hiện, mã lý do cho từng điểm, nhật ký quyết định đầy đủ.
+8. Bộ kịch bản tấn công chạy tự động, có cả kịch bản lành tính để đo báo nhầm.
+
+**Bỏ, và vì sao:**
+
+| Bỏ | Lý do |
+|---|---|
+| Transformer, mô hình nền, RNN | Cần hàng triệu chuỗi giao dịch thật và GPU. Ta có 0 |
+| Mô hình có giám sát (GBDT) | Cần nhãn. Huấn luyện trên kịch bản tự viết chỉ học lại chính kịch bản đó |
+| Mạng nơ-ron đồ thị | Cần đồ thị lớn; bộ đếm quan hệ đủ cho quy mô sandbox |
+| Rừng cô lập, ECOD trên dữ liệu mô phỏng | Chỉ mã hóa giả định của bộ mô phỏng, kém minh bạch hơn luật mà không mạnh hơn |
+| Số đo từ trình duyệt làm tín hiệu tin cậy | Kẻ tấn công viết script gửi số nào cũng được. Chỉ dùng để **cộng** bằng chứng, và đối chiếu với đồng hồ máy chủ |
+| Phát hiện cuộc gọi, điều khiển từ xa | Cần tích hợp hệ điều hành hoặc nhà mạng |
+
+Hệ quả cần nói thẳng: bộ máy hiện tại là **bảng điểm chuyên gia**, không phải mô hình học từ dữ liệu. Đây là điểm xuất phát mà các hãng trên cũng đi qua trước khi có nhãn. Con đường nâng cấp ở mục 7.
+
+## 3. Bộ máy rủi ro
+
+`evaluateRisk(facts, features)` là hàm thuần: không đọc DB, không đọc đồng hồ, cùng đầu vào cho cùng kết quả. Máy chủ gom `facts` từ DB ngay trước khi xác nhận lệnh.
+
+Kết quả: `{ engineVersion, score, action, reasons[{code, points, text}], behavior }`. `behavior` là kết quả nguyên vẹn của `assess()` (chính sách v4 và k-NN); khi nó trả `verify` thì góp 60 điểm (70 nếu người nhận nằm trong danh sách cảnh báo).
+
+### 3.1 Thang hành động
+
+| Điểm | Hành động | Người dùng thấy | Trạng thái lệnh |
+|---|---|---|---|
+| 0–29 | `continue` | Chuyển ngay | `completed` |
+| 30–59 | `step_up` | "Ví cần thêm một bước xác nhận": nhập OTP mô phỏng dù luật thường không đòi | giữ `draft` đến khi có OTP |
+| 60–89 | `verify` | Câu hỏi của Nhịp An, ba nút Có / Chưa chắc / Không | `verify` |
+| 90–119 | `hold` | "Đã dừng để kiểm tra — tiền chưa rời ví", ca vào hàng chờ chuyên viên | `held` |
+| từ 120 | `block` | "Tạm khóa chuyển tiền" 15 phút | `held`, tài khoản bị hạn chế chiều đi |
+
+### 3.2 Bảng luật
+
+| Nhóm | Mã | Điểm | Điều kiện |
+|---|---|---|---|
+| Ngữ cảnh và thao tác | `CONTEXT_OR_BEHAVIOR` | 60 | `assess()` trả `verify`: người nhận mới và số tiền trên 5 triệu, hoặc thao tác trong ví lệch bộ tham chiếu |
+| | `PAYEE_FLAGGED` | 70 | Người nhận trong danh sách cảnh báo mô phỏng |
+| Rút cạn | `DRAIN_SINGLE` | 25 | Một lệnh từ 1 triệu, chiếm từ 90% số dư |
+| | `DRAIN_BURST` | 35 | Từ 3 lệnh trong 1 giờ rút từ 90% số dư đầu giờ |
+| Vận tốc | `VELOCITY_HOUR` / `_HIGH` | 25 / 50 | 5–9 lệnh / từ 10 lệnh trong 1 giờ |
+| | `VELOCITY_DAY` | 30 | Từ 20 lệnh trong 24 giờ |
+| | `REPEAT_ALERTS` | 30 | Từ 2 lệnh bị hỏi hoặc dừng trong 1 giờ: dò ngưỡng |
+| Tỏa ra | `FAN_OUT` / `_HIGH` | 30 / 60 | Người nhận mới thứ 4–6 / từ thứ 7 trong 24 giờ |
+| Chia nhỏ | `STRUCTURING_NEAR_LIMIT` | 35 | Từ 2 lệnh trong 24 giờ nằm sát dưới ngưỡng 5 triệu hoặc 10 triệu |
+| | `STRUCTURING_SPLIT` | 40 | Các lệnh nhỏ cho cùng một người nhận cộng lại vượt 5 triệu trong 24 giờ |
+| Tài khoản trung gian | `PASS_THROUGH` | 40 | Nhận tiền của người khác dưới 30 phút trước, chuyển tiếp từ 80% cho người nhận mới |
+| | `PAYEE_FAN_IN` | 40 | Tài khoản nhận mở dưới 7 ngày, nhận từ 5 người gửi khác nhau trong 24 giờ |
+| Chiếm tài khoản | `CREDENTIAL_CHANGE` | 30 | Đổi mật khẩu hoặc PIN trong 30 phút qua |
+| | `NEW_CLIENT` | 25 | Trình duyệt hoặc mạng chưa từng thấy ở tài khoản đã có lịch sử |
+| | `NEW_CLIENT_NEW_PAYEE` | 20 | Thiết bị lạ và người nhận mới |
+| | `FAILED_LOGINS` | 25 | Từ 5 lần đăng nhập sai trong 24 giờ |
+| | `PIN_RETRIES` | 20 | Sai PIN từ 2 lần trước khi đúng |
+| | `MANY_SESSIONS` | 15 | Từ 3 phiên cùng lúc |
+| Tự động hóa | `SPEED_FAST` / `SPEED_SCRIPTED` | 50 / 100 | Tạo lệnh tới xác nhận dưới 1,5 giây / dưới 0,4 giây |
+| | `CADENCE_BURST` | 40 | Cách lệnh trước dưới 3 giây |
+| | `CADENCE_REGULAR` | 40 | Khoảng cách các lệnh gần đây đều như máy (hệ số biến thiên dưới 0,05) |
+| | `TELEMETRY_MISMATCH` | 40 | Số đo trình duyệt khai dài hơn thời gian máy chủ đo được |
+| Lệch so với chính mình | `AMOUNT_VS_SELF` / `_HIGH` | 20 / 35 | Người nhận mới, số tiền trên 5 lần / 20 lần trung vị và vượt mức cao nhất từng chuyển |
+| | `YOUNG_ACCOUNT_LARGE` | 15 | Tài khoản mở dưới 10 phút chuyển trên 5 triệu |
+
+Dữ kiện chưa biết (`null`) không bao giờ cộng điểm. Điểm số và cửa sổ là núm hiệu chỉnh, đặt tay trên các kịch bản ở mục 5.
+
+### 3.3 Dữ kiện máy chủ phải gom
+
+| Nhóm | Trường | Lấy từ |
+|---|---|---|
+| `transfer` | `amount`, `balanceBefore`, `msDraftToConfirm`, `pinFailures` | Lệnh, số dư tài khoản, đồng hồ máy chủ, nhật ký |
+| `payee` | `isNew`, `flagged`, `accountAgeMs`, `distinctSenders24h` | Lệnh đã hoàn tất, `watchlist`, `accounts` |
+| `sender` | `accountAgeMs`, `completedCount`, `medianAmount`, `maxAmount`, `msSinceInbound`, `lastInboundAmount` | 50 lệnh đi gần nhất; tiền vào từ **người khác**, không tính nạp thử |
+| `velocity` | `out1h`, `out24h`, `sumOut1h`, `sumOut24h`, `newPayees24h`, `nearThreshold24h`, `sumToPayee24h`, `msSincePrevOut`, `cadenceCv`, `alerts1h` | Lệnh đi trong cửa sổ, tính cả lệnh bị dừng |
+| `session` | `msSincePasswordChange`, `msSincePinChange`, `failedLogins24h`, `newClient`, `activeSessions` | `audit_events`, `sessions` |
+| `telemetry` | `claimedMs` | Tổng `reviewVisibleMs + hiddenMs` trình duyệt gửi |
+
+Lược đồ cần thêm ba thứ so với bản đầu: `sessions.client_hash`, `bank_transfers.risk_json`, `accounts.restricted_until`.
+
+## 4. Ghép vào hệ thống
+
+1. `api/v2/risk-facts.js` gom dữ kiện bằng SQL trong cùng lượt đọc với lệnh.
+2. `POST /v2/transfers/:id/confirm`: sau khi PIN đúng, gọi `evaluateRisk`, lưu nguyên kết quả vào `risk_json` và một dòng `audit_events`, rồi áp thang hành động. Kết quả trả về có thêm `risk`.
+3. Bộ chấm lỗi thì dừng lệnh, không ghi sổ, như quy tắc dự phòng của v1.
+4. Bàn chuyên viên xếp hàng chờ theo `score`, hiện mã lý do theo thứ tự điểm.
+5. **Chế độ chỉ ghi:** luật mới thêm vào chạy với 0 điểm và chỉ ghi mã lý do, tới khi đã xem nó bắn vào đâu trên nhật ký thật.
+
+## 5. Buổi tấn công thử
+
+Mười kịch bản tấn công và hai kịch bản lành tính. `scripts/redteam.mjs` chạy toàn bộ qua API thật và in bảng kết quả; đội có thể dùng nó làm điểm xuất phát rồi biến tấu.
+
+| # | Kịch bản | Luật kỳ vọng | Chặn ở |
+|---|---|---|---|
+| 1 | Dò mật khẩu một tài khoản | Khóa đăng nhập sau 5 lần sai | Tầng xác thực |
+| 2 | Thử một mật khẩu trên nhiều tài khoản | Giới hạn theo địa chỉ IP | Tầng xác thực |
+| 3 | Dò PIN | Khóa PIN sau 5 lần sai | Tầng xác thực |
+| 4 | Chiếm tài khoản rồi rút sạch: đăng nhập máy lạ, đổi mật khẩu, người nhận mới, 95% số dư | `NEW_CLIENT`, `CREDENTIAL_CHANGE`, `DRAIN_SINGLE`, ngữ cảnh | `block` ở lệnh đầu |
+| 5 | Chiếm tài khoản kiểu lặng lẽ: nhiều lệnh 4,9 triệu | `STRUCTURING_NEAR_LIMIT`, `NEW_CLIENT` | `verify` rồi `hold` từ lệnh thứ hai |
+| 6 | Script bắn 20 lệnh nhỏ liên tiếp | `SPEED_SCRIPTED`, `CADENCE_BURST` | `hold` lệnh đầu, `block` lệnh sau |
+| 7 | Script kiên nhẫn, mỗi lệnh cách 20 giây | `VELOCITY_HOUR`, `REPEAT_ALERTS` | `verify` quanh lệnh thứ 10 |
+| 8 | Chia 12 triệu thành ba lệnh cho một người nhận | `STRUCTURING_SPLIT` | `step_up` rồi `verify` |
+| 9 | Tài khoản trung gian: năm người gửi vào một tài khoản mới, tài khoản đó chuyển tiếp ngay | `PAYEE_FAN_IN`, `PASS_THROUGH` | `step_up` phía gửi, `block` phía chuyển tiếp |
+| 10 | Gửi số đo giả để trông "bình thường" | `TELEMETRY_MISMATCH` | `step_up` |
+| L1 | Người dùng thường: ba lệnh cho người quen, một lệnh 2 triệu cho người nhận mới | — | Không lệnh nào bị dừng |
+| L2 | Trả học phí 2 triệu, rời ứng dụng 4 phút để tra hóa đơn | — | Hoàn tất |
+
+**Số đo cho mỗi kịch bản:** có bị chặn không; lệnh thứ mấy bị chặn; bao nhiêu tiền đã đi trước khi chặn; mã lý do có đúng bản chất tấn công không. **Cho kịch bản lành tính:** số lệnh bị hỏi hoặc dừng trên tổng số.
+
+Hai nhóm tấn công nằm ngoài bộ máy này và được chặn ở tầng khác, đội nên thử cả: đọc dữ liệu người khác qua API (mọi truy vấn lọc theo phiên), và gửi trùng hoặc chạy đua hai xác nhận (khóa chống lặp và giao dịch DB).
+
+## 6. Giới hạn đã biết
+
+- **Người bị dẫn dụ thao tác gọn, người nhận chưa bị báo cáo, số tiền vừa phải:** không dấu hiệu nào ở trên bắn. Đây là giới hạn của mọi hệ thống chỉ nhìn bên gửi; chỉ dữ liệu phía nhận hoặc tín hiệu cuộc gọi mới giúp được.
+- **Kẻ tấn công biết ngưỡng** có thể đi sát dưới từng ngưỡng. `REPEAT_ALERTS` và cửa sổ 24 giờ làm việc đó tốn thời gian hơn, không làm nó bất khả thi.
+- **Một kẻ tấn công nhiều tài khoản:** bộ đếm theo tài khoản không thấy. Chỉ `PAYEE_FAN_IN` và giới hạn theo IP nhìn được xuyên tài khoản.
+- **Điểm số đặt tay.** Chưa có phiên người thật nào để hiệu chỉnh, nên tỷ lệ báo nhầm ngoài hai kịch bản lành tính là chưa biết.
+
+## 7. Đường nâng cấp khi có dữ liệu
+
+1. Ghi đủ `facts` và kết quả cho mọi lệnh (đã có trong thiết kế) — đây là bộ dữ liệu huấn luyện về sau.
+2. Khi có vài trăm lệnh có nhãn từ chuyên viên và từ các buổi tấn công thử: khớp trọng số luật bằng hồi quy logistic, giữ nguyên mã lý do.
+3. Khi có vài nghìn: cây tăng cường trên chính các dữ kiện này, chạy bóng bên cạnh bảng điểm trước khi thay.
+4. Hồ sơ theo giờ trong ngày của từng khách (phân phối von Mises của Bahnsen) khi tài khoản sống đủ lâu.
+5. Mô hình chuỗi và đồ thị chỉ có nghĩa khi có đối tác cung cấp dữ liệu thật.
