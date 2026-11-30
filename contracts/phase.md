@@ -32,7 +32,7 @@ Thời gian hiển thị so sánh được chỉ cộng khi pha đang hiển th�
 
 Trả `compare = {baseline, combined, phase}` với cùng schema kết quả hiện hành.
 
-- `combined` v3.1 dùng đúng bốn số đo và điều kiện xác minh của APK 0.2.0. Với người nhận mới ở dải tiền trung bình và có rời ví, cả khoảng cách gốc và khoảng cách sau khi đặt hai số đo rời ví về 0 đều phải vượt ngưỡng. Số khoảng nghỉ chỉ phục vụ cột quan sát theo bước. Điểm hiển thị vẫn tính từ dữ liệu gốc.
+- `combined` v4 (không đổi so với v3.1 khi ngữ cảnh chỉ có người nhận và số tiền) dùng đúng bốn số đo và điều kiện xác minh của APK 0.2.0. Với người nhận mới ở dải tiền trung bình và có rời ví, cả khoảng cách gốc và khoảng cách sau khi đặt hai số đo rời ví về 0 đều phải vượt ngưỡng. Số khoảng nghỉ chỉ phục vụ cột quan sát theo bước. Điểm hiển thị vẫn tính từ dữ liệu gốc.
 - Thiếu `phase`: `compare.phase` sao chép kết quả incumbent `combined`.
 - Có `phase`: chỉ thử nghiệm trong medium band. Candidate yêu cầu đồng thời legacy kNN đạt ngưỡng incumbent, `amountPauseCount >= 2` và `reviewPauseCount >= 1`.
 - Tra cứu lâu đơn độc không tạo candidate.

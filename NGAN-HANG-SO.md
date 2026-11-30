@@ -2,6 +2,8 @@
 
 Soạn 23:50 ngày 30/11/2026, nối tiếp [NANG-CAP.md](NANG-CAP.md). Mục tiêu: biến ví thử một màn hình thành một ứng dụng ngân hàng số mô phỏng đầy đủ (đăng ký, đăng nhập, tài khoản, chuyển tiền nội bộ, sao kê, danh bạ, nạp tiền thử, thông báo), để bước hỏi thêm của Nhịp An diễn ra trong một bối cảnh trông và chạy như thật.
 
+> **Điều phối, cập nhật 00:15 ngày 01/12.** Lane business-02 và tài khoản Codex mặc định đã hết hạn mức; chỉ business-01 (A) và business-03 (C) chạy được. Phần của B chia lại: B1 do Fable làm xong (chính sách v4, commit `2776a38`); B2 và B3 giao cho A sau A5; B4 cần người thật nên vẫn thuộc trưởng nhóm. Ứng dụng ngân hàng nằm ở `/bank.html` trong **cùng một bản dựng** với ví v1 ở `/`, nên không cần URL mới: đường dẫn nộp chỉ đổi sang `/bank.html` khi qua cổng G2. Fable phát việc bằng `codex exec` (mức fast, sandbox `workspace-write`, thêm `-c windows.sandbox="elevated"` vì hồ sơ lane thiếu cấu hình này); các lane không commit, Fable kiểm rồi commit và ghép nhánh.
+
 Tài liệu này chưa kèm mã. Gói việc cho từng lane Codex nằm ở mục 9 và ba tệp [vai/A-bank.md](vai/A-bank.md), [vai/B-bank.md](vai/B-bank.md), [vai/C-bank.md](vai/C-bank.md).
 
 ## 0. Ba quyết định cần trưởng nhóm chốt trước khi chạy

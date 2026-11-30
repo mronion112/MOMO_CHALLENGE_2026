@@ -1,7 +1,7 @@
 import artifact from './model.js';
 import { vector, distance, neighbors } from './fit-core.js';
 
-export const POLICY_VERSION = 'illustrative-policy-v3.1';
+export const POLICY_VERSION = 'illustrative-policy-v4';
 export const PHASE_POLICY_VERSION = `${POLICY_VERSION}:phase-v1`;
 export const PHASE_CONTRACT_VERSION = 'phase-observation-v1';
 
@@ -30,6 +30,8 @@ function assessPhase(context, features) {
   if (!validPhase(phase)) {
     throw new TypeError('Invalid features.phase');
   }
+  // A flagged payee is a context decision; pause observations never override it.
+  if (context.payeeFlagged === true) return { ...incumbent, policyVersion: PHASE_POLICY_VERSION };
   if (incumbent.coverage !== 'sufficient') {
     return {
       ...incumbent,
@@ -111,7 +113,8 @@ export function compareAssessments(context, features) {
  */
 export function assess(context, features, policy = 'combined') {
   if (!context || typeof context.newPayee !== 'boolean' ||
-      !['low', 'medium', 'high'].includes(context.amountBand)) {
+      !['low', 'medium', 'high'].includes(context.amountBand) ||
+      !['undefined', 'boolean'].includes(typeof context.payeeFlagged)) {
     throw new TypeError('Invalid context');
   }
   if (!['baseline', 'combined', 'phase'].includes(policy)) {
@@ -119,8 +122,12 @@ export function assess(context, features, policy = 'combined') {
   }
   if (policy === 'phase') return assessPhase(context, features);
 
-  const contextVerify = context.newPayee && context.amountBand === 'high';
-  const contextReason = contextVerify
+  // v4: a payee on the (simulated) warning list always asks, with or without behavior data.
+  // Without payeeFlagged the decision is identical to v3.1, which keeps APK 0.2.0 parity.
+  const contextVerify = context.payeeFlagged === true || (context.newPayee && context.amountBand === 'high');
+  const contextReason = context.payeeFlagged === true
+    ? 'Tài khoản nhận nằm trong danh sách cảnh báo mô phỏng: cần xác minh theo ngữ cảnh.'
+    : contextVerify
     ? 'Người nhận mới, số tiền thuộc dải cao: cần xác minh theo ngữ cảnh.'
     : !context.newPayee
       ? 'Người nhận không mới: ngữ cảnh không yêu cầu xác minh.'
@@ -163,7 +170,7 @@ export function assess(context, features, policy = 'combined') {
   const verify = contextVerify || behaviorVerify;
   const score = rawDistance / (1 + rawDistance);
   const reasons = [
-    behaviorVerify
+    behaviorVerify && context.payeeFlagged !== true
       ? 'Người nhận mới, số tiền thuộc dải trung bình và hành vi vượt ngưỡng minh họa: cần xác minh.'
       : contextReason,
     exceedsThreshold
