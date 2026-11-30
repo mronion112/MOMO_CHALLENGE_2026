@@ -1,0 +1,20 @@
+.welcome { padding-top:20px; gap:26px; }
+.welcome h1 { font-size:42px; }
+.welcome-art { display:grid; place-items:center; height:128px; background:var(--plum-pale); border-radius:70px 70px 22px 22px; color:var(--teal); font:76px var(--serif); }
+.actions { display:grid; gap:10px; }
+.account-card { background:var(--ink); color:var(--paper); border:0; display:grid; gap:12px; }
+.account-card .hint { color:#e0d6e1; }
+.account-card .button { color:var(--paper); padding:8px; min-height:44px; border-color:#817185; }
+.account-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.balance { font-size:30px; font-weight:650; line-height:1.3; overflow-wrap:anywhere; }
+.account-number { letter-spacing:1px; }
+.quick-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+.quick-actions a { background:var(--teal-pale); color:var(--teal); }
+.section-heading { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; }
+.entries { list-style:none; padding:0; margin:0; }
+.entry { padding:16px 0; border-bottom:1px solid var(--line); display:grid; grid-template-columns:minmax(0,1fr) auto; gap:4px 12px; }
+.entry-title { font-weight:650; }
+.entry small { grid-column:1/-1; }
+.entry-amount { font-size:15px; text-align:right; }
+.credit { color:var(--teal); }
+@media(max-width:350px) { .entry { grid-template-columns:minmax(0,1fr); } .entry-amount { text-align:left; } .card { padding:18px; } }
