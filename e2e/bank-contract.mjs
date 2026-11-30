@@ -25,6 +25,37 @@ await api.notifications.markRead({all:true});assert.equal((await api.me()).unrea
 await assert.rejects(api.changePassword({current:'sai',next:'long-enough-secret'}),e=>e.status===401);await api.changePassword({current:'sample-only-123',next:'long-enough-secret'});await api.changePin({password:'long-enough-secret',nextPin:'654321'});
 await api.logoutAll();await assert.rejects(api.me(),e=>e.status===401);await api.login({username:'minh_an',password:'long-enough-secret'});
 console.log('PASS mock contract: five actions, OTP, PIN errors, answers, no duplicate debit, pagination, CRUD, topup, notifications, secrets, session');
+// C6: envelopes, complete nullable fields, score domains, reviews and audit isolation.
+await api.guest();
+const queue=await api.cases.list();assert.deepEqual(Object.keys(queue),['cases']);
+assert.ok(['verify','hold','block'].every(action=>queue.cases.some(c=>c.risk.action===action)));
+assert.deepEqual(queue.cases.map(c=>c.risk.score),[125,100,70]);
+const required=['from','to','amount','note','kind','status','finalChoice','senderAnswer','otpRequired','createdAt','completedAt','fromAccountId','toAccountId','context','features','assessment','review','reviewNote','pinVerifiedAt','risk'];
+for(const c of queue.cases){
+ for(const key of required)assert.ok(Object.hasOwn(c,key),key);
+ assert.ok(!Object.hasOwn(c,'timeline'));assert.equal(c.review,null);assert.equal(c.reviewNote,null);
+ for(const party of [c.from,c.to]){assert.match(party.number,/^\d{12}$/);let sum=0;[...party.number].reverse().forEach((digit,i)=>{let n=Number(digit);if(i%2){n*=2;if(n>9)n-=9;}sum+=n;});assert.equal(sum%10,0);}
+ assert.equal(c.risk.score,c.risk.reasons.reduce((n,r)=>n+r.points,0));assert.ok(c.risk.reasons.every(r=>r.code&&r.text&&Number.isFinite(r.points)));
+ assert.ok(c.risk.action==='block'?c.risk.score>=120:c.risk.action==='hold'?c.risk.score>=90&&c.risk.score<120:c.risk.score>=60&&c.risk.score<90);
+ const detail=await api.cases.get(c.id);assert.ok(detail.timeline.length>=2);assert.ok(detail.timeline.every((e,i,a)=>!i||e.createdAt>=a[i-1].createdAt));
+ const comparison=await api.cases.compare(c.id);assert.deepEqual(comparison.combined,c.assessment);
+ for(const name of ['baseline','combined','phase']){const a=comparison[name];assert.ok(['continue','verify'].includes(a.action));assert.ok(a.score===null||a.score>=0&&a.score<=1);assert.ok(a.reasons.length&&a.policyVersion&&a.modelVersion);}
+ assert.equal(comparison.explain===null,c.features===null);if(!c.features)assert.deepEqual(comparison.phase,comparison.combined);
+ else {assert.ok(comparison.explain.nearest.length);assert.equal(Object.keys(comparison.explain.nearest[0]).length,4);}
+}
+const selected=queue.cases[0],before=await api.cases.get(selected.id),balanceBefore=(await api.me()).accounts[0].balance;
+for(const review of ['checked','follow_up','false_alarm']){
+ const note='<script>giữ nguyên văn, không thực thi</script>';
+ assert.deepEqual(await api.cases.review(selected.id,{review,note}),{id:selected.id,review,note});
+ const after=await api.cases.get(selected.id);assert.equal(after.review,review);assert.equal(after.reviewNote,note);assert.equal(after.status,before.status);assert.deepEqual(after.risk,before.risk);assert.equal(after.timeline.at(-1).kind,'case.reviewed');assert.deepEqual(after.timeline.at(-1).detail,{review,note});
+}
+assert.equal((await api.cases.get(selected.id)).timeline.length,before.timeline.length+3);assert.equal((await api.me()).accounts[0].balance,balanceBefore);
+for(const body of [{review:'',note:''},{review:'checked',note:'a'.repeat(1001)},{review:'checked',note:null}])await assert.rejects(api.cases.review(selected.id,body),e=>e.status===400);
+for(const call of [()=>api.cases.get('missing'),()=>api.cases.compare('missing'),()=>api.cases.review('missing',{review:'checked',note:''})])await assert.rejects(call(),e=>e.status===404);
+queue.cases[0].risk.score=-1;assert.equal((await api.cases.get(selected.id)).risk.score,125);
+await api.logout();for(const call of [()=>api.cases.list(),()=>api.cases.get(selected.id),()=>api.cases.compare(selected.id),()=>api.cases.review(selected.id,{review:'checked',note:''})])await assert.rejects(call(),e=>e.status===401);
+await api.guest();assert.equal((await api.cases.get(selected.id)).review,null);
+console.log('PASS cases: v2 envelopes, nullable fields, Luhn, three risk levels, comparison, audit, validation, session and immutable snapshots');
 // Deterministic v1-equivalent clock: no elapsed-time sleeps and no keyboard events.
 let now=0;const events=new Map(),store=new Map();
 globalThis.localStorage={getItem:k=>store.get(k),setItem:(k,v)=>store.set(k,v)};

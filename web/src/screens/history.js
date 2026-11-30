@@ -11,7 +11,7 @@ export async function history(){
  async function load(reset){const version=++generation;if(reset){query={q:q.input.value,direction:direction.value,from:from.input.value?new Date(`${from.input.value}T00:00:00+07:00`).getTime():undefined,to:to.input.value?new Date(`${to.input.value}T23:59:59.999+07:00`).getTime():undefined};if(query.from>query.to){from.setError('Ngày bắt đầu phải trước ngày kết thúc.');return;}cursor=null;list.replaceChildren();}
  const data=await api.entries(account.id,{...query,cursor});if(version!==generation)return;
  for(const row of data.entries){const day=new Intl.DateTimeFormat('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'}).format(new Date(row.createdAt));let group=[...list.children].find(n=>n.dataset.day===day);if(!group){group=el('section','stack');group.dataset.day=day;group.append(el('h2','',day));list.append(group);}action(group,`${row.direction==='credit'?'+':'−'}${money(row.amount)} · ${row.counterparty.displayName} · ${row.note}`,()=>detail(root,row,money,dateTime),'secondary');}
- if(!list.children.length)list.append(el('p','','Không có giao dịch phù hợp.'));cursor=data.nextCursor;more.hidden=!cursor;
+ if(!list.children.length)list.append(el('p','','Không có giao dịch phù hợp. Xóa từ khóa hoặc mở rộng khoảng ngày rồi áp dụng lại bộ lọc.'));cursor=data.nextCursor;more.hidden=!cursor;
  }
  action(filters,'Áp dụng bộ lọc',()=>load(true));root.insertBefore(list,more);await load(true);return root;
 }

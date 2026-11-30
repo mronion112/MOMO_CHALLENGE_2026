@@ -1,52 +1,47 @@
-﻿# Bàn giao C3–C5 mẫu · business-03 / role/web
+# Bàn giao C6 và nâng chất lượng giao diện · business-03 / role/web
 
-Đợt này không commit, không chạy lệnh git ghi. Claude Fable điều phối.
-URL `/bank.html`, mặc định `#/welcome`. Ba tài nguyên v1 `web/index.html`, `web/app.js`, `web/style.css` giữ nguyên.
+Người điều phối: Claude Fable. Không commit, không chạy lệnh git ghi. Giữ nguyên `web/index.html`, `web/app.js`, `web/style.css`; không thêm phụ thuộc hoặc tệp build dự phòng.
 
-## Tệp thay đổi / thêm
+## Kết quả dùng ngay
 
-- `web/bank.html`: thanh điều hướng mặc định ẩn.
-- `web/src/api.js`: chữ ký API cuối theo yêu cầu lượt này, toàn bộ trả Promise; lỗi nghiệp vụ là Error có status/message tiếng Việt. Không fetch. Giao diện không suy ra risk hoặc tự tính số dư.
-- `web/src/main.js`: gắn route, kiểm phiên trước mọi route riêng tư, ẩn nav khi chưa có phiên, cập nhật số thông báo mỗi 10 giây; dừng phép đo khi rời luồng.
-- `web/src/components.js`, `screens/auth.js`, `screens/home.js`: diễn đạt rõ dữ liệu mẫu; home dùng me() thay adapter accounts() cũ.
-- `web/src/telemetry.js`: bốn số đo v1 và phase gồm amountVisibleMs/amountPauseCount/reviewVisibleMs/reviewPauseCount. performance.now, visibilitychange, focus/blur, offline, auxiliary và busy. features() trả null khi tắt; không ghi phím hay nội dung nhập. Đồng ý lưu localStorage, mặc định tắt.
-- `web/src/screens/transfer.js`: năm bước, giữ dữ liệu khi quay lại, tra tên/cảnh báo, danh bạ/directory, hóa đơn mẫu, PIN, hộp OTP, năm hành động rủi ro, hỏi thêm ba câu trả lời, tự xác nhận sau Không, phục hồi bằng getTransfer. Chỉ lưu mã lệnh để tra lại sau reload; không tự phát lại xác nhận.
-- `web/src/screens/{history,beneficiaries,topup,notifications,settings,shared}.js`: sao kê theo ngày/lọc/tìm/tải thêm/chi tiết; thêm/đổi tên/xóa có xác nhận; nạp; đọc thông báo; đổi bí mật/đăng xuất/đồng ý đo. Bàn chuyên viên vẫn Sắp có.
-- `web/styles/screens.css`: select, checkbox, details, bước chuyển tiền và ngắt chữ ở màn nhỏ.
-- `e2e/bank-shell.mjs`: mở rộng 12 route, năm nhánh risk, OTP, cả ba câu trả lời, tự xác nhận, 503 rồi tra trạng thái, tiện ích và session guard. BROWSER_PATH chọn Chromium; BANK_SINGLE_PROCESS=1 chỉ là tùy chọn chẩn đoán trong môi trường hạn chế.
-- `e2e/bank-contract.mjs`: kiểm API mẫu, năm nhánh, lỗi PIN/OTP, chống ghi nợ lặp, hold không bị chuyển thành completed, phân trang/CRUD, phiên và phép đo bằng đồng hồ xác định.
-- `e2e/build-fallback.{ps1,mjs}`: dựng bằng binary esbuild đã cài khi Node không mở được child-process pipe; không thêm phụ thuộc hay sửa build của lane A. Tệp trung gian được dọn sau chạy.
+Mở `/bank.html`, chọn Dùng thử ngay. Trang chủ có thẻ tên/số tài khoản/sao chép/số dư ẩn hiện, bốn tác vụ SVG và năm giao dịch có tên đối ứng, thời điểm, dấu tiền. Chuyển tiền có tiến trình một dòng, avatar người nhận, nhãn cảnh báo/người mới, số tiền định dạng nghìn và ba mức nhanh, biên nhận, sáu ô PIN hỗ trợ tự nhảy/dán/xóa/phím mũi tên, biểu tượng năm nhánh. Nút quay lại nhỏ, khung xương tải và hướng dẫn màn trống.
 
-## API và dữ liệu vẫn là mẫu
+Thông báo tự tắt sau 4,5 giây, chiếm vùng riêng trên điều hướng; nội dung chính cuộn trong `main`, không nằm phía dưới thông báo. Desktop giữ cột 480px; `#/analyst` dùng toàn chiều ngang từ 900px. Nhãn SANDBOX ở header mọi màn. SVG tự vẽ bằng createElementNS, nét 1,5px, không innerHTML hoặc style/script nội tuyến.
 
-Tất cả phiên, người dùng, tài khoản, bút toán, danh bạ, thông báo, OTP và đánh giá rủi ro là fixture trong trình duyệt. Không có mạng, cookie phiên thật, sổ cái máy chủ, liên kết nhiều thiết bị hoặc mô hình thật. logoutAll chỉ kết thúc phiên mô phỏng này.
+Cài đặt → Bàn chuyên viên (cũng có liên kết header ở màn rộng): hàng chờ điểm giảm dần, lọc hành động; chạm một ca để xem lý do/thanh điểm, bốn số đo, câu trả lời, timeline, ba chính sách và giải thích khoảng cách. Nhãn đánh giá ban đầu trống; lưu/sửa nhãn thêm sự kiện case.reviewed. Ca mẫu có verify 70, hold 100, block 125; hai ca có số đo và một ca thiếu số đo. Mức block của bộ ca dùng held theo tài liệu rủi ro.
 
-API xuất guest/register/login/logout/logoutAll/me, lookup, entries, topup, createTransfer/requestOtp/confirmTransfer/respondTransfer/getTransfer, beneficiaries.list/add/rename/remove, notifications.list/markRead, sandbox.directory/otpInbox, changePassword/changePin. Chữ ký theo yêu cầu lượt này; danh bạ, directory, OTP và thông báo trả mảng. Thời gian dùng milliseconds. entries dùng direction debit/credit, cursor chuỗi; lọc ngày nhận timestamp milliseconds. Không dùng adapter accounts() cũ nữa.
+## API và giới hạn fixture
 
-Phiên và dữ liệu fixture lưu sessionStorage để reload vẫn tra được lệnh, không phải cơ chế xác thực an toàn. Mật khẩu/PIN chỉ ở bộ nhớ: khi reload trở về sample-only-123 / 123456. Register và đổi bí mật có tác dụng trong lượt mở trang; giao diện Cài đặt ghi rõ giới hạn. Dùng thử ngay tạo lại bộ fixture 20 triệu và 25 bút toán mẫu, một danh bạ Lam Chi. Không dùng bí mật thật.
+Bổ sung `cases.list() → {cases: BankCase[]}`, `cases.get(id) → CaseDetail`, `cases.compare(id) → Comparison`, `cases.review(id,{review,note}) → {id,review,note}`. Mỗi ca có thêm `risk:{action,score,reasons:[{code,points,text}]}`; senderAnswer nullable theo hợp đồng. Case list không có timeline; detail có timeline tăng theo thời gian. Mọi hàm yêu cầu phiên, trả Promise và Error.status/message tiếng Việt. ID lạ trả 404; nhãn sai/ghi chú quá 1.000 ký tự trả 400. Review chỉ lưu nhãn/ghi chú/audit, không đổi tiền hoặc trạng thái. Không chọn nhãn thay chuyên viên.
 
-| Cách tái hiện mẫu | Kết quả |
-|---|---|
-| Lam Chi 0000000202, 100.000 | continue, hoàn tất |
-| Lam Chi, 5.555.555 | step_up, bổ sung OTP dù draft không yêu cầu |
-| 0000000505 hoặc 0000000606 | lookup cảnh báo, OTP người mới rồi verify |
-| Lam Chi, 7.777.777 | hold, chưa trừ tiền |
-| Lam Chi, 9.999.999 | block, cancelled + restrictedUntil sau 15 phút |
-| Trường Mầm 0000000303 | người mới, requirements.otp=true |
-| Lời nhắn chính xác `MẪU: mất phản hồi` | mô phỏng lỗi 503 sau xử lý, UI chưa báo thành công; bấm Kiểm tra lại trạng thái để biết kết quả |
+Điểm risk không bị chặn ở 100 và tách biệt assessment.score [0,1] hoặc null. Compare giữ nguyên combined; thiếu phase sao chép combined; thiếu số đo explain=null. Đây là kết quả so sánh mẫu, không chạy risk/engine.js trong trình duyệt và không khẳng định kết quả mô hình thật.
 
-OTP mẫu 246810, gắn mã lệnh, hạn hai phút. Xin lại thay mã cũ của lệnh; xác nhận tiêu thụ challenge. Chưa mô phỏng khóa do nhiều lần thử, mật mã, hạn mức ngày hoặc mọi lỗi máy chủ. Các ngưỡng chọn nhánh trên chỉ để kiểm giao diện, không phải chính sách thật. Mỗi ca block nên dùng thử phiên mới cho ca kế tiếp.
+Các ca C6 là bộ mẫu độc lập, không tự sinh từ lệnh chuyển tiền C3–C5. Ca và nhận xét lưu sessionStorage theo phiên; Dùng thử ngay đặt lại bộ mẫu. Chữ ký API có sẵn giữ nguyên. Các fixture cũ vẫn dùng số tài khoản 10 chữ số; riêng ca mới dùng số 12 chữ số Luhn theo v2. Không tuyên bố toàn bộ mock cũ đã tương thích API máy chủ.
+
+Tất cả người dùng, tài khoản, OTP, số dư và phiên vẫn là mẫu trên trình duyệt, chưa gọi mạng. Bí mật mẫu chỉ trong bộ nhớ: reload trở lại sample-only-123 / 123456. OTP mẫu 246810, hạn hai phút. Không dùng bí mật thật.
+
+## Kịch bản bàn giao trình duyệt
+
+- Kiểm 320/375/900px: không cuộn ngang, tiến trình một dòng, vùng chạm từ 44px, chữ nội dung từ 15px/chữ phụ từ 12px; kiểm toast khi cuộn cuối danh sách và bàn phím mở.
+- Trang chủ: sao chép trong HTTPS/localhost, ẩn/hiện số dư, bốn tác vụ và năm dòng tiền.
+- Chuyển tiền: Lam Chi 100.000 hoàn tất; 5.555.555 thêm OTP; người nhận 0000000505/0000000606 hỏi thêm; 7.777.777 dừng; 9.999.999 tạm khóa (mỗi ca khóa dùng phiên mới). Các số này chỉ là trigger mẫu, không phải ngưỡng luật thật.
+- Nhập/chèn/xóa số tiền có dấu nghìn, quay lại giữ dữ liệu; PIN sáu ô, dán 123456, xóa và phím mũi tên; cả ba câu trả lời hỏi thêm.
+- Cài đặt → Bàn chuyên viên: lọc từng mức, mở ca, xem trường thiếu số đo, thử lưu khi chưa chọn nhãn, lưu và sửa ghi chú, quay lại ca và reload để kiểm lưu phiên.
+- Lời nhắn `MẪU: mất phản hồi`: API mô phỏng 503 sau xử lý; UI chỉ xác nhận kết quả qua Kiểm tra lại trạng thái.
 
 ## Bằng chứng lượt này
 
-- `npm run build`: đã chạy, bị môi trường Windows chặn esbuild child-process pipe với `spawn EPERM`; không tuyên bố lệnh chuẩn đã qua.
-- `./e2e/build-fallback.ps1`: PASS, bundle browser và server bằng đúng esbuild 0.28.2 đang cài.
-- `node scripts/smoke.mjs`: PASS bộ v1.
-- `node e2e/bank-contract.mjs`: PASS API mẫu, năm nhánh, 503/getTransfer và phép đo (hiện/ẩn, pause, auxiliary, editReturns, opt-out).
-- `node e2e/bank-shell.mjs`: đã cập nhật và chạy. Sáu tài nguyên HTTP trả 200, CSP đúng; ba tài nguyên v1 bằng nguyên văn nguồn. Phần browser chưa hoàn thành: Edge không khởi tạo được DevTools trong môi trường hạn chế; thử Chromium sẵn có gặp lỗi quyền IPC hoặc timeout Network.enable. Chưa xác nhận PASS hình học 320/390/900 và hành vi qua browser cho bản mới.
+- PASS `node --check` từng tệp JavaScript trong web/src và e2e/bank-contract.mjs.
+- PASS `node e2e/bank-contract.mjs`: năm nhánh cũ, PIN/OTP, chống ghi nợ lặp, 503/getTransfer, CRUD, phiên, telemetry; thêm envelope/nullable/Luhn, ba mức risk, comparison, audit review, validation, bản sao dữ liệu và guard phiên cho cases.
+- Không chạy npm run build, Chromium hoặc đường vòng. Người điều phối build và xem trình duyệt ngoài sandbox; chưa xác nhận hình học hoặc hành vi trình duyệt của bản này. bank-shell cũ cần cập nhật locator PIN sáu ô và vùng cuộn main trước khi dùng làm bằng chứng mới.
 
-Cần chạy lại build chuẩn và toàn bộ bank-shell trên máy cho phép tiến trình con/Chromium trước khi nghiệm thu. Không thay kết quả E2E bằng kiểm API. Chưa kiểm điện thoại thật.
+## Tệp thay đổi
 
-## Ghép lượt sau
+- web/src/icons.js (mới), web/src/screens/analyst.js (mới).
+- web/src/api.js, components.js, main.js.
+- web/src/screens/auth.js, beneficiaries.js, history.js, home.js, notifications.js, settings.js, shared.js, transfer.js.
+- web/styles/screens.css, e2e/bank-contract.mjs, web/BANK-HANDOFF.md.
 
-Lane A thay phần thân api.js bằng fetch và chuẩn hóa phản hồi theo chữ ký này; xóa toàn bộ fixture/sessionStorage mẫu, dùng phiên máy chủ, không lấy mock làm dự phòng khi lỗi. Chốt mảng danh bạ/thông báo/OTP và restrictedUntil milliseconds. Giữ Error.status/message, xử lý lỗi bất định bằng getTransfer trước khi báo kết quả. Đợt này chưa nối Bàn chuyên viên hoặc API v2 thật.
+## Ghép tiếp
+
+Lane A/B thay fixture bằng API v2 thật, giữ chữ ký hàm hiện có và envelope cases; xác nhận mở rộng risk trong CaseDetail/CasesResponse. Không dùng mock dự phòng khi API lỗi. Điều phối build và kiểm các kích thước nêu trên trước nghiệm thu.

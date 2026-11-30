@@ -1,7 +1,8 @@
 import * as api from '../api.js';
 import * as telemetry from '../telemetry.js';
 import {page,input,action,message,el,button,link} from './shared.js';
-import {steps} from '../components.js';
+import {icon} from '../icons.js';
+import {steps,backButton,recipient,pinBoxes} from '../components.js';
 import {money,dateTime} from '../format.js';
 export async function transfer(){
  const root=page('Chuyển tiền'),account=(await api.me()).accounts[0];
@@ -23,29 +24,29 @@ export async function transfer(){
   if(!root.isConnected&&stage!==0)return;
   body.replaceChildren();telemetry.setAuxiliary(false);telemetry.setPhase(stage===1?'amount':stage===2?'review':null);
   body.append(steps(['Người nhận','Số tiền','Xem lại','PIN','OTP'],Math.min(stage,4)));message(body);
-  if(stage<5)body.append(button('← Quay lại',()=>{if(busy||uncertain)return;if(stage===0)location.hash='/home';else go(stage-1);},'secondary'));
+  if(stage<5)body.prepend(backButton(()=>{if(busy||uncertain)return;if(stage===0)location.hash='/home';else go(stage-1);}));
   if(stage===0){
    body.append(el('h2','','Chọn người nhận'));
-   for(const [title,list] of [['Danh bạ đã lưu',contacts],['Tài khoản mẫu',directory]]){body.append(el('h3','',title));for(const p of list)action(body,`${p.nickname||p.displayName} · ${p.number}`,()=>run(async()=>{number=p.number;payee=await api.lookup(number);draw();}),'secondary');}
+   for(const [title,list] of [['Danh bạ đã lưu',contacts],['Tài khoản mẫu',directory]]){body.append(el('h3','',title));for(const p of list)body.append(recipient(p,()=>run(async()=>{number=p.number;payee=await api.lookup(number);draw();}),!contacts.some(c=>c.number===p.number)));}
    const f=input(body,'toNumber','Số tài khoản','text',number);f.input.inputMode='numeric';f.input.addEventListener('input',()=>{number=f.input.value;payee=null;draft=null;const old=body.querySelector('#payee');old?.remove();});
    action(body,'Tra tên',()=>run(async()=>{payee=await api.lookup(number);draw();}));
    if(payee){const box=el('section','notice stack');box.id='payee';box.append(el('p','',payee.displayName));if(payee.warning)box.append(el('p','',payee.warning));box.append(button('Tiếp tục',()=>go(1)));body.append(box);}
   }else if(stage===1){
    body.append(el('h2','','Số tiền và lời nhắn'),el('p','',`Số dư khả dụng: ${money(account.balance)}`));
-   const a=input(body,'amount','Số tiền (đồng)','number',amount),n=input(body,'note','Lời nhắn','text',note);n.input.required=false;a.input.min='1';
+   const a=input(body,'amount','Số tiền (đồng)','text',amount?Number(amount).toLocaleString('vi-VN'):''),n=input(body,'note','Lời nhắn','text',note);n.input.required=false;n.input.maxLength=200;a.input.inputMode='numeric';a.input.classList.add('amount-input');const presets=el('div','amount-presets');for(const value of [100000,500000,1000000])presets.append(button(money(value),()=>{amount=String(value);a.input.value=value.toLocaleString('vi-VN');draft=null;telemetry.startAmount();telemetry.meaningful();},'secondary'));a.node.after(presets);
    a.input.addEventListener('focus',event=>{if(event.isTrusted){telemetry.startAmount();telemetry.meaningful();}});
-   a.input.addEventListener('input',event=>{amount=a.input.value;draft=null;if(event.isTrusted){telemetry.startAmount();telemetry.meaningful();}});n.input.addEventListener('input',()=>{note=n.input.value;draft=null;});
+   a.input.addEventListener('input',event=>{const caret=a.input.selectionStart;const before=a.input.value.slice(0,caret).replace(/\D/g,'').length;amount=a.input.value.replace(/\D/g,'').slice(0,15);a.input.value=amount?Number(amount).toLocaleString('vi-VN'):'';let pos=0,count=0;while(pos<a.input.value.length&&count<before){if(/\d/.test(a.input.value[pos]))count++;pos++;}a.input.setSelectionRange(pos,pos);draft=null;if(event.isTrusted){telemetry.startAmount();telemetry.meaningful();}});n.input.addEventListener('input',()=>{note=n.input.value;draft=null;});
    action(body,'Xem lại',()=>run(async()=>{if(!Number.isSafeInteger(Number(amount))||Number(amount)<=0){a.setError('Nhập số tiền nguyên dương.');return;}draft=await api.createTransfer({fromAccountId:account.id,toNumber:number,amount:Number(amount),note});sessionStorage.setItem('bank-last-transfer',draft.id);go(2);}));
   }else if(stage===2){
-   body.append(el('h2','','Xem lại giao dịch'),el('p','',`${payee.displayName} · ${number}`),el('p','balance',money(Number(amount))),el('p','',note||'Không có lời nhắn'));
+   const receipt=el('section','card receipt stack');receipt.append(el('p','eyebrow','BIÊN NHẬN CHUYỂN TIỀN'),el('h2','','Xem lại giao dịch'),el('p','balance numeric',money(Number(amount))));for(const [label,value]of [['Người nhận',payee.displayName],['Số tài khoản',number],['Từ tài khoản',account.name],['Phí','0 ₫'],['Lời nhắn',note||'Không có lời nhắn']]){const row=el('div','receipt-row');row.append(el('span','muted',label),el('strong','',value));receipt.append(row);}body.append(receipt);
    action(body,'Tra hóa đơn mẫu',()=>{telemetry.setAuxiliary(true);const box=el('section','card stack');box.append(el('h2','','Tra hóa đơn mẫu'),el('p','','Hóa đơn hư cấu: học phí tháng 12, 650.000 ₫. Hãy đối chiếu người nhận và số tiền.'),button('Trở lại xem lại',()=>{box.remove();telemetry.setAuxiliary(false);}));body.append(box);},'secondary');
    action(body,'Nhập PIN',()=>go(3));
   }else if(stage===3){
    body.append(el('h2','','Xác nhận bằng PIN'),el('p','hint','PIN khách mẫu: 123456. PIN đăng ký dùng giá trị bạn đã nhập trong lượt này.'));
-   const p=input(body,'transfer-pin','PIN 6 số','password',pin);p.input.maxLength=6;p.input.inputMode='numeric';p.input.addEventListener('input',()=>{pin=p.input.value;});
+   const p=pinBoxes(body,pin,value=>{pin=value;});
    action(body,'Xác nhận PIN',()=>run(async()=>{if(!/^\d{6}$/.test(pin)){p.setError('PIN cần đúng 6 chữ số.');return;}if(draft.requirements.otp){await api.requestOtp(draft.id);go(4);}else await confirm();}));
   }else if(stage===4){
-   body.append(el('h2','','Xác nhận OTP'));if(outcome?.risk?.action==='step_up')body.append(el('p','notice','Ví cần thêm một bước xác nhận'));
+   const stateIcon=el('div','result-icon risk-step_up');stateIcon.append(icon('step_up'));body.append(stateIcon,el('h2','','Xác nhận OTP'));if(outcome?.risk?.action==='step_up')body.append(el('p','notice','Ví cần thêm một bước xác nhận'));
    const o=input(body,'otp','OTP 6 số','text',otp);o.input.maxLength=6;o.input.inputMode='numeric';o.input.addEventListener('input',()=>{otp=o.input.value;});
    const inbox=el('section','card stack');inbox.append(el('h3','','Hộp OTP mô phỏng'));body.append(inbox);
    const refresh=async()=>{const rows=await api.sandbox.otpInbox();if(!inbox.isConnected)return;inbox.replaceChildren(el('h3','','Hộp OTP mô phỏng'));for(const row of rows.filter(r=>r.transferId===draft.id))inbox.append(el('p','',`${row.code} · hết hạn ${dateTime(row.expiresAt)}`));};
@@ -54,9 +55,9 @@ export async function transfer(){
   }else renderResult();
  }
  function renderResult(){
-  telemetry.setPhase(null);const t=outcome;
+  telemetry.setPhase(null);const t=outcome;const state=t.status==='completed'?'continue':t.risk?.action==='block'?'block':t.status==='held'?'hold':'verify';const stateIcon=el('div',`result-icon risk-${state}`);stateIcon.append(icon(state));body.append(stateIcon);
   if(t.status==='completed'){body.append(el('h2','','Chuyển tiền hoàn tất'),el('p','',`Số dư mới: ${money(t.balance)}`));}
-  else if(t.status==='held'){body.append(el('h2','','Đã dừng để kiểm tra — tiền chưa rời ví'),el('p','','Hãy tự gọi kênh chính thức của ngân hàng hoặc đơn vị liên quan; không dùng số do người đang yêu cầu chuyển tiền cung cấp.'));}
+  else if(t.status==='held'&&t.risk?.action!=='block'){body.append(el('h2','','Đã dừng để kiểm tra — tiền chưa rời ví'),el('p','','Hãy tự gọi kênh chính thức của ngân hàng hoặc đơn vị liên quan; không dùng số do người đang yêu cầu chuyển tiền cung cấp.'));}
   else if(t.risk?.action==='block'){body.append(el('h2','','Tạm khóa chuyển tiền'),el('p','',`Có dấu hiệu cần bảo vệ tài khoản. Có thể thử lại sau ${dateTime(t.restrictedUntil)}.`));}
   else if(t.status==='verify'){
    body.append(el('h2','','Dừng một nhịp để xác minh'),el('p','notice','Người nhận có dấu hiệu cần kiểm tra; bạn nên xác minh độc lập trước khi chuyển.'),el('p','','Có ai tự xưng là công an, ngân hàng hoặc người quen, yêu cầu bạn chuyển gấp hay giữ bí mật không?'));

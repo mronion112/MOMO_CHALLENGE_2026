@@ -1,6 +1,7 @@
+import { icon } from '../icons.js';
 import * as api from '../api.js';
 import { money, dateTime } from '../format.js';
-import { el, link, button, empty, sampleNote } from '../components.js';
+import { el, link, button, empty, sampleNote, toast } from '../components.js';
 export async function home() {
   const { user, accounts } = await api.me();
   const root = el('section', 'stack');
@@ -16,18 +17,18 @@ export async function home() {
     toggle.textContent = hidden ? 'Hiện số dư' : 'Ẩn số dư'; toggle.setAttribute('aria-pressed', String(hidden));
   }, 'text'); toggle.setAttribute('aria-pressed', 'false'); toggle.setAttribute('aria-controls', balance.id);
   heading.append(el('p', 'hint', 'Số dư mô phỏng'), toggle);
-  card.append(heading, balance, el('p', '', account.name), el('p', 'account-number numeric', account.number), el('p', 'hint', 'Tài khoản thanh toán · dữ liệu mẫu'));
+  const numberRow=el('div','account-heading');const copy=button('',async()=>{try{await navigator.clipboard.writeText(account.number);toast('Đã sao chép số tài khoản.');}catch{toast('Chưa sao chép được. Hãy chọn số tài khoản để sao chép.');}},'text');copy.setAttribute('aria-label','Sao chép số tài khoản');copy.append(icon('copy'));numberRow.append(el('p','account-number numeric',account.number),copy);card.append(el('p','hint','TÀI KHOẢN THANH TOÁN'),el('h2','',account.name),numberRow,heading,balance);
   const quick = el('div', 'quick-actions');
-  for (const [label, route] of [['Chuyển tiền','transfer'], ['Nạp thử','topup'], ['Danh bạ','beneficiaries'], ['Sao kê','history']]) quick.append(link(label, route));
+  for (const [label, route] of [['Chuyển tiền','transfer'], ['Nạp thử','topup'], ['Danh bạ','beneficiaries'], ['Sao kê','history']]) {const item=link(label,route);item.prepend(icon(route));quick.append(item);}
   const recent = el('section', 'stack'); const title = el('div', 'section-heading');
   title.append(el('h2', '', 'Giao dịch gần đây'), link('Xem tất cả', 'history', 'text')); recent.append(title);
   const { entries } = await api.entries(account.id);
   const list = el('ul', 'entries');
   for (const item of entries.slice(0, 5)) {
     const row = el('li', 'entry');
-    row.append(el('p', 'entry-title', item.note), el('p', `entry-amount numeric ${item.direction === 'credit' ? 'credit' : ''}`, `${item.direction === 'credit' ? '+' : '−'}${money(item.amount)}`),
+    const direction=el('span','entry-icon');direction.append(icon(item.direction));row.append(direction,el('p', 'entry-title', item.counterparty.displayName), el('p', `entry-amount numeric ${item.direction === 'credit' ? 'credit' : ''}`, `${item.direction === 'credit' ? '+' : '−'}${money(item.amount)}`),
       el('small', '', `${dateTime(item.createdAt)} · ${item.direction === 'credit' ? 'Tiền vào' : 'Tiền ra'} · Mẫu`)); list.append(row);
   }
-  recent.append(entries.length ? list : empty('Chưa có giao dịch', 'Các giao dịch sẽ hiển thị ở đây.'));
+  recent.append(entries.length ? list : empty('Chưa có giao dịch', 'Chọn Nạp thử hoặc Chuyển tiền để tạo giao dịch đầu tiên.'));
   root.append(card, quick, recent); return root;
 }

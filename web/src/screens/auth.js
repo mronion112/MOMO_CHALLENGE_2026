@@ -1,9 +1,9 @@
 import * as api from '../api.js';
-import { el, field, button, link, sampleNote, toast } from '../components.js';
+import { el, field, button, link, sampleNote, toast, backButton } from '../components.js';
 import { navigate } from '../router.js';
 export function authForm(registering) {
   const root = el('section', 'stack');
-  root.append(link('← Quay lại', 'welcome', 'text'), el('h1', '', registering ? 'Tạo tài khoản' : 'Đăng nhập'), sampleNote(),
+  root.append(backButton(()=>navigate('welcome')), el('h1', '', registering ? 'Tạo tài khoản' : 'Đăng nhập'), sampleNote(),
     el('p', '', 'Không dùng mật khẩu bạn đang dùng ở nơi khác.'));
   const form = el('form', 'stack'); form.noValidate = true;
   const fields = {

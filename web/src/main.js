@@ -1,5 +1,7 @@
+import {icon} from './icons.js';
+import {analyst} from './screens/analyst.js';
 import { startRouter, navigation } from './router.js';
-import { el, loading, empty, button } from './components.js';
+import { el, loading, empty, button, link } from './components.js';
 import { welcome } from './screens/welcome.js';
 import { login } from './screens/login.js';
 import { register } from './screens/register.js';
@@ -15,16 +17,17 @@ import { notifications } from './screens/notifications.js';
 import { settings } from './screens/settings.js';
 const main = document.getElementById('main');
 const nav = document.getElementById('navigation');
-const screens = { welcome, login, register, home, transfer, history, beneficiaries, topup, notifications, settings };
+const analystLink=link('Bàn chuyên viên','analyst','text');analystLink.classList.add('desktop-analyst');analystLink.hidden=true;document.querySelector('.site-header').append(analystLink);
+const screens = { analyst, welcome, login, register, home, transfer, history, beneficiaries, topup, notifications, settings };
 const titles = Object.fromEntries([...navigation.map(([route, label]) => [route, label]), ['topup', 'Nạp thử'], ['beneficiaries', 'Danh bạ']]);
 const navLinks = navigation.map(([route, label, symbol]) => {
   const anchor = el('a'); anchor.href = `#/${route}`;
-  const icon = el('span', 'nav-symbol', symbol); icon.setAttribute('aria-hidden', 'true');
-  anchor.append(icon, el('span', '', label)); nav.append(anchor); return [route, anchor];
+  const glyph = icon(route);
+  anchor.append(glyph, el('span', '', label)); nav.append(anchor); return [route, anchor];
 });
 let generation = 0;
 async function render(route) {
-  const current = ++generation;
+  const current = ++generation; document.body.classList.toggle('analyst-view',route==='analyst');
   telemetry.setPhase(null);
   telemetry.setAuxiliary(false);
   telemetry.setBusy(false);
@@ -33,7 +36,7 @@ async function render(route) {
     if (error.status !== 401) { main.replaceChildren(empty('Chưa kiểm tra được phiên', error.message)); return; }
   }
   if (current !== generation) return;
-  nav.hidden = !session;
+  nav.hidden = !session; analystLink.hidden = !session;
   if (!session && !['welcome','login','register'].includes(route)) {
     location.replace('#/welcome'); return;
   }
@@ -44,7 +47,7 @@ async function render(route) {
   try {
     const screen = await (screens[route] ? screens[route]() : comingSoon(titles[route]));
     if (generation !== current) return;
-    main.replaceChildren(screen);
+    main.replaceChildren(screen); main.scrollTop=0;
     document.title = `${screen.querySelector('h1')?.textContent || 'Nhịp An'} · Nhịp An Sandbox`;
   } catch {
     if (generation !== current) return;

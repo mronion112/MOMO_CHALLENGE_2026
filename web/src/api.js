@@ -72,3 +72,34 @@ export const notifications={async list({after}={}){session();return copy(db.noti
 export const sandbox={async directory(){session();return copy(directory);},async otpInbox(){session();return copy(db.otps);}};
 export async function changePassword({current,next}){session();if(current!==secret)fail('Mật khẩu hiện tại chưa đúng.',401);if(next.length<10)fail('Mật khẩu mới cần ít nhất 10 ký tự.');secret=next;return{ok:true};}
 export async function changePin({password,nextPin}){session();if(password!==secret)fail('Mật khẩu chưa đúng.',401);if(!/^\d{6}$/.test(nextPin))fail('PIN cần đúng 6 chữ số.');pinCode=nextPin;return{ok:true};}
+
+// C6: bộ ca độc lập để chuyên viên thử đọc và ghi nhận xét, không tác động sổ cái.
+function caseFixtures(){
+ const at=Date.now()-3600000;
+ return [
+  ['verify',70,[['PAYEE_FLAGGED',70,'Người nhận nằm trong danh sách cảnh báo mô phỏng.']],null,'verify'],
+  ['hold',100,[['SPEED_SCRIPTED',100,'Tạo lệnh tới xác nhận chỉ 300 ms trong kịch bản mẫu.']],'unsure','held'],
+  ['block',125,[['PAYEE_FLAGGED',70,'Người nhận nằm trong danh sách cảnh báo mô phỏng.'],['CREDENTIAL_CHANGE',30,'Mật khẩu vừa đổi trong 30 phút qua.'],['NEW_CLIENT',25,'Phiên từ trình duyệt chưa từng thấy.']],'yes','held']
+ ].map(([action,score,reasons,senderAnswer,status],i)=>{
+  const id=`case-${action}`,createdAt=at+i*60000;
+  const features=i===2?null:{reviewVisibleMs:8000,editReturns:1,hiddenCount:1,hiddenMs:12000,phase:{amountVisibleMs:6000,amountPauseCount:1,reviewVisibleMs:8000,reviewPauseCount:0}};
+  const assessment={action:i===1?'continue':'verify',coverage:features?'sufficient':'insufficient',score:features?0.35:null,reasons:[i===1?'Thao tác mẫu nằm trong vùng tham chiếu.':'Người nhận nằm trong danh sách cảnh báo mô phỏng.'],modelVersion:'fixture-model',policyVersion:'fixture-v4:combined'};
+  return {id,from:{number:'990000000010',displayName:db.user.displayName,warning:null},to:{number:i===1?'880000000013':'880000000047',displayName:i===1?'An Mây Hư Cấu':'Hạ Sao Hư Cấu',warning:i===1?null:'Người nhận cảnh báo mô phỏng.'},amount:1000000+i*2500000,note:'Ca chuyên viên mẫu',kind:'transfer',status,finalChoice:senderAnswer?'hold':null,senderAnswer,otpRequired:true,createdAt,completedAt:null,fromAccountId:db.account.id,toAccountId:`fixture-payee-${i}`,context:{newPayee:true,amountBand:i===2?'high':'medium',payeeFlagged:i!==1},features,assessment,review:null,reviewNote:null,pinVerifiedAt:createdAt+30000,risk:{action,score,reasons:reasons.map(([code,points,text])=>({code,points,text}))},timeline:[{id:`${id}-1`,userId:db.user.id,transferId:id,kind:'transfer.created',detail:{kind:'transfer',fromAccountId:db.account.id,toAccountId:`fixture-payee-${i}`,amount:1000000+i*2500000},createdAt},{id:`${id}-2`,userId:db.user.id,transferId:id,kind:'transfer.assessed',detail:{status},createdAt:createdAt+30000},...(senderAnswer?[{id:`${id}-3`,userId:db.user.id,transferId:id,kind:'transfer.responded',detail:{choice:'hold',answer:senderAnswer},createdAt:createdAt+40000}]:[])]};
+ });
+}
+function caseRows(){session();if(!db.cases){db.cases=caseFixtures();save();}return db.cases;}
+function caseById(id){const item=caseRows().find(c=>c.id===id);if(!item)fail('Không tìm thấy ca.',404);return item;}
+export const cases={
+ async list(){return {cases:copy(caseRows().map(({timeline,...item})=>item).sort((a,b)=>b.risk.score-a.risk.score||b.createdAt-a.createdAt||a.id.localeCompare(b.id)))};},
+ async get(id){return copy(caseById(id));},
+ async compare(id){
+  const c=caseById(id);if(!c.assessment)fail('Ca chưa được đánh giá.',409);
+  const combined=copy(c.assessment),baseline={...copy(combined),policyVersion:'fixture-v4:baseline'},phase=c.features?.phase?{...copy(combined),policyVersion:'fixture-v4:phase'}:copy(combined);
+  const explain=c.features?{distance:0.35,foregroundDistance:0.28,threshold:0.6,nearest:[{reviewVisibleMs:9000,editReturns:1,hiddenCount:1,hiddenMs:10000}],deviations:[{feature:'reviewVisibleMs',value:8000,nearestMean:9000},{feature:'hiddenMs',value:12000,nearestMean:10000}]}:null;
+  return {baseline,combined,phase,explain};
+ },
+ async review(id,{review,note}){
+  const c=caseById(id);if(!['checked','follow_up','false_alarm'].includes(review)||typeof note!=='string'||note.length>1000)fail('Chọn nhãn hợp lệ và ghi chú tối đa 1.000 ký tự.');
+  c.review=review;c.reviewNote=note;c.timeline.push({id:crypto.randomUUID(),userId:db.user.id,transferId:id,kind:'case.reviewed',detail:{review,note},createdAt:Math.max(Date.now(),c.timeline.at(-1).createdAt+1)});c.timeline.sort((a,b)=>a.createdAt-b.createdAt||a.id.localeCompare(b.id));save();return {id,review,note};
+ }
+};
