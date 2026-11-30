@@ -1,5 +1,5 @@
 import { q, id, fields, pinInput, numberInput, money, reject, json, payeeView, dayStart, hmac } from './common.js';
-import { ownedAccount } from './accounts.js';
+import { ownedAccount, findPayee, payeeLimit } from './accounts.js';
 import { verifySecret, needsRehash, hashSecret } from './password.js';
 import { featuresInput, validateAssessment } from '../lib/evaluate.js';
 import { gatherFacts } from './risk-facts.js';
@@ -10,6 +10,7 @@ function restricted(write, accountId, now) {
 }
 function completionChecks(ctx, write, transferId, state) {
   const predicate = `EXISTS(SELECT 1 FROM bank_transfers t JOIN accounts a ON a.id=t.from_account_id JOIN accounts b ON b.id=t.to_account_id WHERE t.id=? AND t.status=? AND `;
+  write.fail(404,'Không tìm thấy tài khoản.',`EXISTS(SELECT 1 FROM bank_transfers t JOIN accounts a ON a.id=t.to_account_id JOIN users u ON u.id=a.user_id WHERE t.id=? AND t.status=? AND (a.status<>'active' OR u.expires_at<=?))`,[transferId,state,ctx.now]);
   write.fail(409,'Tài khoản đang bị đóng băng.', predicate+"(a.status<>'active' OR b.status<>'active'))",[transferId,state]);
   write.fail(409,'Số dư tiền thử không đủ.',predicate+'a.balance<t.amount)',[transferId,state]);
   dailyLimit(ctx,write,transferId,state);
@@ -33,10 +34,13 @@ function result(write, tid, risk = null) {
 export async function create(ctx, write) {
   const {body,db,now} = ctx;
   fields(body,['fromAccountId','toNumber','amount','note']); money(body.amount); numberInput(body.toNumber);
+  if (body.amount>200000000) reject(409,'Vượt hạn mức chuyển 200 triệu đồng mỗi ngày.');
   if (typeof body.note !== 'string' || body.note.length > 200) reject(400,'Lời nhắn tối đa 200 ký tự.');
   const account = await ownedAccount(ctx,body.fromAccountId);
-  const payee = await q(db,"SELECT a.*,w.reason FROM accounts a LEFT JOIN watchlist w ON w.account_id=a.id WHERE number=? AND kind='payment'",[body.toNumber]).first();
+  await payeeLimit(ctx);
+  const payee = await findPayee(ctx,body.toNumber);
   if (!payee) reject(404,'Không tìm thấy tài khoản.');
+  write.fail(404,'Không tìm thấy tài khoản.',"NOT EXISTS(SELECT 1 FROM accounts a JOIN users u ON u.id=a.user_id WHERE a.id=? AND a.status='active' AND (u.expires_at IS NULL OR u.expires_at>?))",[payee.id,now]);
   restricted(write,account.id,now);
   write.fail(409,'Không thể chuyển vào chính tài khoản nguồn.','?=?',[account.id,payee.id]);
   write.fail(409,'Tài khoản đang bị đóng băng.',"EXISTS(SELECT 1 FROM accounts WHERE id IN (?,?) AND status<>'active')",[account.id,payee.id]);
@@ -106,6 +110,12 @@ export async function confirm(ctx, write, tid) {
   // A concurrent step_up may have upgraded a formerly optional OTP.
   if (!otpValid) write.fail(409,'Lệnh cần OTP; vui lòng xin mã.',`${draftPredicate} AND EXISTS(SELECT 1 FROM bank_transfers WHERE id=? AND otp_required=1)`,[tid,tid]);
   let risk, context;
+  // Different drafts may read the same history in two sessions. Reject the stale
+  // decision inside its batch; the caller can assess again with a fresh key.
+  const historySQL = `SELECT json_array(COUNT(*),COALESCE(SUM(status='completed'),0)) FROM bank_transfers WHERE from_account_id=? AND id<>? AND kind='transfer' AND status<>'draft'`;
+  const historyArgs = [account.id,tid];
+  const history = await q(db,historySQL,historyArgs).first();
+  write.fail(409,'Lịch sử giao dịch vừa thay đổi; vui lòng thử lại với khóa mới.',`${draftPredicate} AND ((${historySQL})<>? OR (SELECT balance FROM accounts WHERE id=?)<>?)`,[tid,...historyArgs,Object.values(history)[0],account.id,account.balance]);
   try {
     const facts = await gatherFacts(db,{transfer,account,userId:user.id,session:ctx.session,features,now});
     context = {newPayee:facts.payee.isNew,amountBand:transfer.amount<=500000?'low':transfer.amount<=5000000?'medium':'high',payeeFlagged:facts.payee.flagged};

@@ -23,11 +23,14 @@ function client() {
   const call = async (path, body, expected=200, key=crypto.randomUUID(), headers={}, method=body===undefined?'GET':'POST') => {
     rememberSecrets(body);
     const response = await worker.fetch(new Request(url+'/v2/'+path,{method,headers:{cookie:[...jar].map(([k,v])=>k+'='+v).join('; '),Origin:url,'CF-Connecting-IP':ip,...(body===undefined?{}:{'Content-Type':'application/json','Idempotency-Key':key}),...headers},body:body===undefined?undefined:JSON.stringify(body)}),env);
+    assert.equal(response.headers.get('Cache-Control'),'no-store',path);
+    assert.equal(response.headers.get('X-Content-Type-Options'),'nosniff',path);
+    assert.equal(response.headers.get('Content-Type'),'application/json; charset=utf-8',path);
     for (const cookie of response.headers.getSetCookie()) {
       const [name,value] = cookie.split(';')[0].split('=');
       if (cookie.includes('Max-Age=0')) jar.delete(name); else jar.set(name,value);
       if (value) secrets.add(value);
-      assert.ok(cookie.includes('HttpOnly') && cookie.includes('Secure') && cookie.includes('SameSite=Lax'));
+      assert.ok(cookie.includes('HttpOnly') && cookie.includes('Secure') && cookie.includes('SameSite=Lax') && cookie.includes('Path=/'));
     }
     const data = await response.json();
     if (data.demoPin) secrets.add(data.demoPin);
@@ -408,8 +411,236 @@ try {
   tick(60000); await rate('me');
   console.log('PASS 240 yêu cầu/phút/phiên: đủ GET/POST/PATCH/DELETE, auth/404, biên song song, phiên riêng và hết cửa sổ');
 
+  // Hardening audit: compare foreign and nonexistent IDs, including every method.
+  const owner=await member(), intruder=await member();
+  const owned=await slow(owner,relative,1000), pending=await draft(owner,relative,1000);
+  const contact=await owner('beneficiaries',{toNumber:relative,nickname:'Mẫu'},201);
+  const foreignRoutes=[
+    ['accounts',owner.profile.account.id,'/entries',undefined,'GET'],
+    ['transfers',owned.t.id,'',undefined,'GET'],
+    ['transfers',pending.id,'/otp',{},'POST'],
+    ['transfers',pending.id,'/confirm',{pin,features:null},'POST'],
+    ['transfers',pending.id,'/respond',{choice:'hold'},'POST'],
+    ['beneficiaries',contact.id,'',{toNumber:relative,nickname:'Khác'},'PATCH'],
+    ['beneficiaries',contact.id,'',{},'DELETE'],
+    ['cases',owned.t.id,'',undefined,'GET'],
+    ['cases',owned.t.id,'/compare',{},'POST'],
+    ['cases',owned.t.id,'/review',{review:'checked',note:''},'POST'],
+  ];
+  for (const [prefix,foreign,suffix,body,method] of foreignRoutes) {
+    const call=id=>intruder(`${prefix}/${id}${suffix}`,body,404,undefined,{},method);
+    assert.deepEqual(await call(foreign),await call('missing-id'),`${method} ${prefix}/:id${suffix}`);
+  }
+  for (const endpoint of ['topups','transfers']) {
+    const body=endpoint==='topups'?{amount:1}:{toNumber:relative,amount:1,note:''};
+    const field=endpoint==='topups'?'accountId':'fromAccountId';
+    assert.deepEqual(await intruder(endpoint,{...body,[field]:owner.profile.account.id},404),await intruder(endpoint,{...body,[field]:'missing-id'},404));
+  }
+  const notice=(await owner('notifications')).notifications[0];
+  assert.deepEqual(await intruder('notifications/read',{ids:[notice.id]},404),await intruder('notifications/read',{ids:['missing-id']},404));
+  console.log('PASS rà soát mọi :id và ID trong body: người khác/không tồn tại cùng status và JSON');
+
+  const invalidBody={fromAccountId:owner.profile.account.id,toNumber:relative,amount:1,note:''};
+  for (const amount of [-1,0,0.5,'1000',9007199254740992,null,true,{},[]]) {
+    await owner('transfers',{...invalidBody,amount},400);
+    await owner('topups',{accountId:owner.profile.account.id,amount},400);
+  }
+  await owner('transfers',{...invalidBody,amount:200000001},409);
+  await owner('transfers',{...invalidBody,amount:Number.MAX_SAFE_INTEGER},409);
+  await owner('transfers',{...invalidBody,toNumber:owner.profile.account.number},409);
+  for (const body of [{...invalidBody,admin:true},{...invalidBody,features:{}},JSON.parse('{"__proto__":{},"fromAccountId":"x","toNumber":"880000000013","amount":1,"note":""}')]) await owner('transfers',body,400);
+  let nested={}; for (let i=0;i<20;i++) nested={child:nested};
+  await owner('transfers',{...invalidBody,nested},400);
+  await owner('transfers',{...invalidBody,note:'x'.repeat(17000)},413);
+  await owner('auth/guest',{},413,undefined,{'Content-Length':'17000'});
+  const raw=await worker.fetch(new Request(url+'/v2/transfers',{method:'POST',headers:{'Content-Type':'application/json',Origin:url,'Idempotency-Key':crypto.randomUUID(),Cookie:[...owner.jar].map(([k,v])=>k+'='+v).join('; ')},body:JSON.stringify(invalidBody).replace('"amount":1','"amount":1e309')}),env);
+  assert.equal(raw.status,400); // Infinity after JSON.parse is not a safe monetary integer.
+  assert.equal(raw.headers.get('Cache-Control'),'no-store');
+  assert.equal(raw.headers.get('X-Content-Type-Options'),'nosniff');
+  console.log('PASS thân quá lớn/lồng sâu/trường thừa, tiền âm/thực/chuỗi/tràn/hạn mức và tự chuyển');
+
+  // Lookup remains an exact-number confirmation feature; there is no customer list.
+  // Probe channels share a quota even across sessions, paths and unsuccessful calls.
+  const probe=await member(), probe2=client();
+  await probe2('auth/login',{username:probe.username,password});
+  const missingNumber='990000000002'; // valid Luhn, reserved here as an absent account
+  const lookupMiss=await probe(`accounts/lookup?number=${missingNumber}`,undefined,404);
+  await sql("UPDATE accounts SET status='frozen' WHERE id=?",intruder.profile.account.id).run();
+  assert.deepEqual(await probe(`accounts/lookup?number=${intruder.profile.account.number}`,undefined,404),lookupMiss);
+  const probeBody={fromAccountId:probe.profile.account.id,toNumber:missingNumber,amount:1,note:''};
+  const createMiss=await probe('transfers',probeBody,404);
+  assert.deepEqual(await probe('transfers',{...probeBody,toNumber:intruder.profile.account.number},404),createMiss);
+  for (let i=4;i<30;i++) {
+    if (i%3===0) await probe2(`accounts/lookup?number=${missingNumber}`,undefined,404);
+    else if (i%3===1) await probe('transfers',probeBody,404);
+    else await probe2('beneficiaries',{toNumber:missingNumber,nickname:'Dò'},404);
+  }
+  await probe('transfers',probeBody,429);
+  await probe2(`accounts/lookup?number=${relative}`,undefined,429);
+  await probe('beneficiaries',{toNumber:relative,nickname:'Dò'},429);
+  await sql("UPDATE accounts SET status='active' WHERE id=?",intruder.profile.account.id).run();
+  console.log('PASS chống dò người nhận: cùng lỗi cho thiếu/đóng băng, 30 lượt chung qua lookup/create/beneficiary và hai phiên');
+
+  const rotation=await member(), stolen=client();
+  const oldToken=rotation.jar.get('nhip_an_session'), deviceToken=rotation.jar.get('nhip_an_device');
+  stolen.jar.set('nhip_an_session',oldToken);
+  await rotation('auth/login',{username:rotation.username,password});
+  assert.notEqual(rotation.jar.get('nhip_an_session'),oldToken);
+  assert.equal(rotation.jar.get('nhip_an_device'),deviceToken);
+  await stolen('me',undefined,401);
+  const fixed=client(); fixed.jar.set('nhip_an_session','a'.repeat(64));
+  await fixed('auth/login',{username:rotation.username,password});
+  assert.notEqual(fixed.jar.get('nhip_an_session'),'a'.repeat(64));
+  const forged=client(); forged.jar.set('nhip_an_session','a'.repeat(64)); await forged('me',undefined,401);
+
+  // Instrument expensive work rather than asserting noisy wall-clock thresholds.
+  // Include mixed PBKDF2 versions: an old username must not become a cheap probe.
+  const loginProbe=client(), derive=crypto.subtle.deriveBits.bind(crypto.subtle);
+  const oldIterations=env.PBKDF2_ITERATIONS;
+  env.PBKDF2_ITERATIONS='120000';
+  const work=[];
+  crypto.subtle.deriveBits=async (...args)=> { work.push(args[0].iterations); return derive(...args); };
+  try {
+    const existing=await loginProbe('auth/login',{username:rotation.username,password:'wrong'},401);
+    const existingWork=work.splice(0);
+    const absent=await loginProbe('auth/login',{username:'absent_audit_user',password:'wrong'},401);
+    const absentWork=work.splice(0);
+    assert.deepEqual(existing,absent);
+    assert.equal(existingWork.length,2); assert.equal(absentWork.length,2);
+    assert.equal(existingWork.reduce((a,b)=>a+b),absentWork.reduce((a,b)=>a+b));
+    assert.equal(existingWork.reduce((a,b)=>a+b),120001);
+    for (let i=1;i<5;i++) {
+      assert.deepEqual(await loginProbe('auth/login',{username:rotation.username,password:'wrong'},401),await loginProbe('auth/login',{username:'absent_audit_user',password:'wrong'},401));
+    }
+    assert.deepEqual(await loginProbe('auth/login',{username:rotation.username,password:'wrong'},423),await loginProbe('auth/login',{username:'absent_audit_user',password:'wrong'},423));
+  } finally { crypto.subtle.deriveBits=derive; if (oldIterations===undefined) delete env.PBKDF2_ITERATIONS; else env.PBKDF2_ITERATIONS=oldIterations; }
+  console.log('PASS fixation, xoay/thu hồi token; username có/không có cùng lỗi, khóa và tổng công PBKDF2 khi cấu hình đổi');
+
+  const keyA=await member(), keyB=await member(), sharedKey=crypto.randomUUID();
+  const firstTopup=await keyA('topups',{accountId:keyA.profile.account.id,amount:1},201,sharedKey);
+  const otherTopup=await keyB('topups',{accountId:keyB.profile.account.id,amount:1},201,sharedKey);
+  assert.notEqual(firstTopup.id,otherTopup.id);
+  const otherPath=await keyA('transfers',{fromAccountId:keyA.profile.account.id,toNumber:relative,amount:1,note:''},201,sharedKey);
+  assert.notEqual(firstTopup.id,otherPath.id);
+  assert.deepEqual(await keyA('topups',{accountId:keyA.profile.account.id,amount:1},201,sharedKey),firstTopup);
+  await keyA('topups',{accountId:keyA.profile.account.id,amount:2},409,sharedKey);
+  console.log('PASS Idempotency-Key tách người dùng/đường dẫn; retry không ghi lại, đổi body bị 409');
+
+  const otpBound=await member(), bound1=await draft(otpBound,relative,1), bound2=await draft(otpBound,relative,1);
+  const code1=await code(otpBound,bound1);
+  let code2=await code(otpBound,bound2);
+  while (code2===code1) code2=await code(otpBound,bound2);
+  await confirm(otpBound,bound2,code1,401);
+  assert.equal(await scalar('SELECT attempts AS n FROM otp_challenges WHERE transfer_id=?',bound1.id),0);
+  assert.equal(await scalar('SELECT attempts AS n FROM otp_challenges WHERE transfer_id=?',bound2.id),1);
+  for (const [transfer,choice,otp] of [[bound1,'cancel',code1],[bound2,'hold',code2]]) {
+    await otpBound(`transfers/${transfer.id}/respond`,{choice});
+    await confirm(otpBound,transfer,otp,409);
+    assert.equal(await countLedger(transfer),0);
+    assert.equal((await otpBound(`transfers/${transfer.id}`)).status,choice==='cancel'?'cancelled':'held');
+  }
+  console.log('PASS OTP đúng của lệnh khác bị từ chối; PIN/OTP đúng sau hold/cancel không thể chuyển tiền');
+
+  const simultaneous=await member(), second=client();
+  await second('auth/login',{username:simultaneous.username,password});
+  const pair=[await draft(simultaneous,relative,1000),await draft(simultaneous,relative,1000)];
+  const codes=[await code(simultaneous,pair[0]),await code(simultaneous,pair[1])]; tick(5000);
+  const binding=env.DB;
+  let releaseBoth, arrivals=0;
+  const both=new Promise(resolve=> { releaseBoth=resolve; });
+  env.DB={...binding,batch:async statements=> {
+    const result=await binding.batch(statements);
+    if (statements.length===5) { if (++arrivals===2) releaseBoth(); await both; }
+    return result;
+  }};
+  try {
+    const replies=await Promise.all([simultaneous,second].map((c,i)=>c(`transfers/${pair[i].id}/confirm`,{pin,otp:codes[i],features:null},[200,409])));
+    assert.deepEqual(replies.map(r=>r.status).sort(),[200,409]);
+    assert.equal(replies.find(r=>r.status===200).data.status,'completed');
+    assert.equal(await countLedger(pair[0])+await countLedger(pair[1]),2);
+    assert.equal((await simultaneous('me')).accounts[0].balance,19999000);
+  } finally { env.DB=binding; }
+  const logoutRace=await member(), logoutDraft=await draft(logoutRace,relative,1000), logoutOtp=await code(logoutRace,logoutDraft); tick(5000);
+  let arrived, release;
+  const entered=new Promise(resolve=> { arrived=resolve; }), resume=new Promise(resolve=> { release=resolve; });
+  env.DB={...binding,batch:async statements=> {
+    const result=await binding.batch(statements);
+    if (statements.length===5) { arrived(); await resume; } return result;
+  }};
+  try {
+    const inflight=confirm(logoutRace,logoutDraft,logoutOtp,401);
+    await entered; await logoutRace('auth/logout',{}); release(); await inflight;
+    assert.equal(await countLedger(logoutDraft),0);
+  } finally { release(); env.DB=binding; }
+  env.DB={prepare(){throw new Error('SQL SELECT secret FROM users; internal-stack-marker');}};
+  try {
+    const error=await client()('auth/login',{username:'anyone',password},500);
+    assert.deepEqual(Object.keys(error),['error']); assert.doesNotMatch(error.error,/SQL|SELECT|stack|secret|users/i);
+  } finally { env.DB=binding; }
+  console.log('PASS hai phiên cùng đọc lịch sử chỉ một quyết định thắng; logout chặn ghi đang chạy; lỗi 500 không lộ SQL/stack');
+
+  // Each public session-creation route must collect expiry inside its own batch.
+  for (const trigger of ['register','guest','login']) {
+    const live=await member(), expiredGuest=client();
+    expiredGuest.profile=await expiredGuest('auth/guest',{},201);
+    const guestId=expiredGuest.profile.user.id, guestAccount=expiredGuest.profile.account.id;
+    const incoming=await slow(live,expiredGuest.profile.account.number,1000);
+    assert.equal(incoming.result.status,'completed');
+    const outgoing=await draft(expiredGuest,live.profile.account.number,1000), guestOtp=await code(expiredGuest,outgoing); tick(5000);
+    assert.equal((await expiredGuest(`transfers/${outgoing.id}/confirm`,{pin:expiredGuest.profile.demoPin,otp:guestOtp,features:null})).status,'completed');
+    const disposable=await draft(expiredGuest,relative,1); await code(expiredGuest,disposable);
+    await expiredGuest('beneficiaries',{toNumber:relative,nickname:'Mẫu'},201);
+    await live('beneficiaries',{toNumber:expiredGuest.profile.account.number,nickname:'Khách'},201);
+    const ledgerBefore=(await sql('SELECT * FROM ledger_entries ORDER BY id').all()).results;
+    const auditBefore=(await sql("SELECT e.* FROM audit_events e JOIN users u ON u.id=e.user_id WHERE u.kind<>'guest' ORDER BY e.id").all()).results;
+    tick(86400000-60000);
+    const stillLive=await member();
+    const liveOtp=await draft(stillLive,relative,1); await code(stillLive,liveOtp);
+    const expiresMidTransfer=await draft(stillLive,expiredGuest.profile.account.number,1), expiringCode=await code(stillLive,expiresMidTransfer);
+    tick(60001);
+    await expiredGuest('me',undefined,401);
+    const expiredLookup=await stillLive(`accounts/lookup?number=${expiredGuest.profile.account.number}`,undefined,404);
+    assert.deepEqual(expiredLookup,await stillLive(`accounts/lookup?number=${missingNumber}`,undefined,404));
+    await stillLive('transfers',{fromAccountId:stillLive.profile.account.id,toNumber:expiredGuest.profile.account.number,amount:1,note:''},404);
+    await confirm(stillLive,expiresMidTransfer,expiringCode,404);
+    assert.equal(await countLedger(expiresMidTransfer),0);
+    // Inject a late failure through the binding: cleanup and registration roll back together.
+    if (trigger==='register') {
+      env.DB={...binding,batch:statements=>binding.batch([...statements,sql('INSERT INTO missing_cleanup_test_table VALUES (1)')])};
+      try { await client()('auth/guest',{},500); } finally { env.DB=binding; }
+      assert.equal(await scalar('SELECT COUNT(*) AS n FROM users WHERE id=?',guestId),1);
+      assert.equal(await scalar('SELECT COUNT(*) AS n FROM bank_cleanup'),0);
+      assert.equal(await countLedger(outgoing),2);
+    }
+    if (trigger==='register') await member();
+    else if (trigger==='guest') await client()('auth/guest',{},201);
+    else await client()('auth/login',{username:live.username,password});
+    assert.equal(await scalar('SELECT COUNT(*) AS n FROM users WHERE id=?',guestId),0);
+    for (const [table,column] of [['sessions','user_id'],['beneficiaries','user_id'],['notifications','user_id'],['audit_events','user_id'],['bank_idempotency','scope_id']]) assert.equal(await scalar(`SELECT COUNT(*) AS n FROM ${table} WHERE ${column}=?`,guestId),0,table);
+    assert.equal(await scalar('SELECT COUNT(*) AS n FROM beneficiaries WHERE account_id=?',guestAccount),0);
+    assert.equal(await scalar('SELECT COUNT(*) AS n FROM bank_transfers WHERE id=?',disposable.id),0);
+    assert.equal(await scalar('SELECT COUNT(*) AS n FROM sessions WHERE expires_at<=?',now),0);
+    assert.equal(await scalar('SELECT COUNT(*) AS n FROM otp_challenges WHERE expires_at<=?',now),0);
+    assert.equal(await scalar('SELECT COUNT(*) AS n FROM bank_idempotency WHERE created_at<?',now-86400000),0);
+    assert.equal(await scalar('SELECT COUNT(*) AS n FROM auth_throttle WHERE window_start<?',now-86400000),0);
+    assert.equal(await scalar('SELECT COUNT(*) AS n FROM bank_cleanup'),0);
+    await stillLive('me');
+    assert.equal(await scalar('SELECT COUNT(*) AS n FROM otp_challenges WHERE transfer_id=?',liveOtp.id),1);
+    assert.ok(await scalar('SELECT COUNT(*) AS n FROM bank_idempotency WHERE scope_id=?',stillLive.profile.user.id)>0);
+    const archived=await sql('SELECT * FROM accounts WHERE id=?',guestAccount).first();
+    assert.equal(archived.status,'frozen'); assert.equal(archived.user_id,'archive:'+guestAccount);
+    // No existing ledger row changes, including the live counterparty and system source.
+    const ledgerAfter=new Map((await sql('SELECT * FROM ledger_entries').all()).results.map(r=>[r.id,r]));
+    for (const row of ledgerBefore) assert.deepEqual(ledgerAfter.get(row.id),row);
+    const auditAfter=new Map((await sql('SELECT * FROM audit_events').all()).results.map(r=>[r.id,r]));
+    for (const row of auditBefore) assert.deepEqual(auditAfter.get(row.id),row);
+    assert.deepEqual((await sql('PRAGMA foreign_key_check').all()).results,[]);
+    console.log(`PASS dọn khi ${trigger}: rollback nguyên tử, xóa khách/dữ liệu tạm, giữ sổ cái và audit tài khoản sống, FK hợp lệ`);
+  }
   const totals=(await sql('SELECT direction,SUM(amount) AS amount,COUNT(*) AS n FROM ledger_entries GROUP BY direction ORDER BY direction').all()).results;
   assert.equal(totals[0].amount,totals[1].amount); assert.equal(totals[0].n,totals[1].n);
+  assert.equal(await scalar('SELECT SUM(balance) AS n FROM accounts'),0);
+  assert.equal(await scalar("SELECT COUNT(*) AS n FROM accounts a WHERE balance<>COALESCE((SELECT SUM(CASE WHEN direction='credit' THEN amount ELSE -amount END) FROM ledger_entries WHERE account_id=a.id),0)"),0);
   assert.equal(await scalar("SELECT COUNT(*) AS n FROM bank_transfers t WHERE (status='completed' AND (SELECT COUNT(*) FROM ledger_entries WHERE transfer_id=t.id)<>2) OR (status<>'completed' AND EXISTS(SELECT 1 FROM ledger_entries WHERE transfer_id=t.id))"),0);
   const stored=(await sql('SELECT request_body,response FROM bank_idempotency').all()).results;
   for (const row of stored) {

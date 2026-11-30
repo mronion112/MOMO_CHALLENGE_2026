@@ -33,3 +33,11 @@ export async function dummyVerify(secret, env = {}) {
   await derive(secret, new Uint8Array(16), iterations(env));
   return false;
 }
+// Two derivations and the same total work for both absent usernames and hashes
+// from an older configuration. The login handler supplies the DB-wide maximum.
+export async function verifyLoginSecret(secret, phc, workCount) {
+  const p = parse(phc), count = p?.count ?? workCount;
+  const digest = await derive(secret,p?.salt ?? new Uint8Array(16),count);
+  await derive(secret,new Uint8Array(16),Math.max(1,workCount-count+1));
+  return constantEqual(digest,p?.digest ?? new Uint8Array(32)) && !!p;
+}

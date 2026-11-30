@@ -35,24 +35,36 @@ node scripts/dev.mjs
 
 Mở `http://127.0.0.1:8787`. Máy chủ phát triển dùng SQLite trong bộ nhớ. Bản trực tuyến đóng gói giao diện và Worker vào một mô-đun, lưu trạng thái bằng D1. Lược đồ và migration ở `drizzle/`. Hợp đồng API, cookie phiên và khóa chống lặp nằm trong [hợp đồng v1](contracts/v1.md).
 
-## Backend ngân hàng v2 (A1–A6, chưa triển khai công khai)
+## Ngân hàng số sandbox
 
-`npm run build` đóng gói `/v2/*` cùng `/v1/*` và các tệp tĩnh. Router v2 đã có auth, tài khoản/sao kê, nạp thử, chuyển tiền với PIN/OTP và thang rủi ro, directory/otp-inbox. `/bank.html` hiện vẫn dùng adapter mock của lane C; cần nối adapter sang [hợp đồng v2](contracts/v2.md). API danh bạ, thông báo và bàn chuyên viên thuộc lượt tiếp theo.
+Giao diện `/bank.html` đã nối API v2 thật: đăng ký/khách/đăng nhập, sao kê, chuyển tiền PIN/OTP, danh bạ, thông báo và bàn chuyên viên. Dùng **Node.js 24**, chạy `npm ci`, `npm run build`, rồi `node scripts/dev.mjs`. Mở `http://localhost:8787/bank.html` hoặc `http://127.0.0.1:8787/bank.html`. DB nằm trong bộ nhớ và mất khi tắt máy chủ. Dev in tên chuyên viên mẫu `chuyenvien`; tự đăng ký tên đó để thử bàn chuyên viên. OTP mô phỏng nằm trong hộp thư của chính người gửi. [Hợp đồng v2](contracts/v2.md)
 
-Binding bắt buộc khi dùng DB lâu dài: `DB` và `BANK_SECRET` (ít nhất 32 ký tự, tạo bằng bộ sinh ngẫu nhiên mật mã, lưu trong secret của nền tảng). Giữ BANK_SECRET ổn định suốt vòng đời DB: nó bảo vệ đối chiếu retry và tái sinh OTP, chưa có keyring để xoay khóa. Không ghi khóa vào mã nguồn, DB hoặc log. `scripts/dev.mjs` dùng DB trong bộ nhớ và sinh khóa ngẫu nhiên chỉ sống trong tiến trình; có thể truyền BANK_SECRET qua môi trường. Máy chủ dev trả riêng cả hai Set-Cookie của v2.
+| Biến môi trường | Ý nghĩa |
+|---|---|
+| `BANK_SECRET` | Khóa ngẫu nhiên mật mã dài ít nhất 32 ký tự, bảo vệ đối chiếu retry và tái sinh OTP. Dev tự sinh nếu thiếu. DB lâu dài phải dùng secret ổn định, không lưu trong mã nguồn/log; chưa có keyring để xoay khóa. |
+| `PBKDF2_ITERATIONS` | Số vòng băm password/PIN, mặc định `100000`; xác thực đúng sẽ cập nhật hash theo cấu hình. |
+| `ANALYST_USERS` | Danh sách username chuyên viên, ngăn bằng dấu phẩy, không phân biệt hoa/thường. Dev mặc định `chuyenvien`; triển khai phải chỉ định các tài khoản do đội kiểm soát. |
 
-Password/PIN dùng Web Crypto PBKDF2-HMAC-SHA256, salt 16 byte, PHC có phiên bản. `PBKDF2_ITERATIONS` mặc định **100.000, dưới mức 600.000 vòng OWASP được nêu trong kế hoạch**. Chưa có phép đo trên nền tảng triển khai; không suy số CPU Worker từ máy này. Đổi số vòng sẽ rehash password khi login đúng và PIN khi confirm đúng. Denylist 200 mục chọn tay (mật khẩu phổ biến và biến thể), không phải bảng top 200 từ khảo sát.
+Password/PIN dùng PBKDF2-HMAC-SHA256, salt ngẫu nhiên 16 byte. Mặc định **100.000 vòng, dưới khuyến nghị 600.000 vòng của [OWASP](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html#pbkdf2)**: sandbox ưu tiên độ trễ và ngân sách CPU khi thử đông người, trong khi chưa có benchmark trên nền tảng triển khai. Đây là đánh đổi của bản thử; trước triển khai cần đo bằng `node scripts/bench-hash.mjs` và trên Worker thực, rồi cấu hình số vòng/ngân sách CPU phù hợp. Không suy CPU Worker từ phép đo máy cá nhân.
 
-Phép đo đơn tại máy Windows / Node 24.14.1 bằng `node scripts/bench-hash.mjs` ngày 01/12/2026:
+Chạy kiểm thử sau mỗi thay đổi (HTTP check tự mở cổng trống và đóng máy chủ):
 
-| Vòng | Thời gian thực | CPU tiến trình |
-|---|---:|---:|
-| 100.000 | 25,46 ms | 31,00 ms |
-| 600.000 | 70,64 ms | 62,00 ms |
+```sh
+npm run build
+node scripts/smoke.mjs
+node risk/test.mjs
+node risk/engine.test.mjs
+node scripts/schema-check.mjs
+node scripts/smoke-v2.mjs
+node scripts/http-check.mjs
+node scripts/redteam.mjs
+```
 
-Kiểm tra: `node scripts/smoke-v2.mjs`, `node scripts/schema-check.mjs`, `node risk/engine.test.mjs` bên cạnh smoke v1 và Android QA. Smoke v2 chạy bản dựng thật với localDb, điều khiển đồng hồ máy chủ để kiểm TTL/nhịp nhanh mà không sửa dữ kiện trong DB; mỗi mức continue/step_up/verify/hold/block có ca riêng. Cuối bài kiểm tổng nợ bằng tổng có, không có bút toán ở lệnh chưa completed. Trên sandbox Windows chặn pipe của Node, build tự dùng CLI esbuild đã cài với stdio kế thừa; không thêm phụ thuộc.
+`node scripts/redteam.mjs` dùng DB riêng và đồng hồ ảo để chạy 13 ca tấn công, 3 ca lành tính. Để đánh qua HTTP: giữ dev server chạy ở cửa sổ khác rồi dùng `node scripts/redteam.mjs --url http://127.0.0.1:8787`; thay URL bằng origin sandbox của đội khi thử triển khai. Chế độ `--url` tạo dữ liệu trên máy chủ đích, chờ thời gian thực nên mất vài phút; `--only 4,6` chọn ca. Chỉ chạy trên sandbox được phép thử.
 
-Migration `drizzle/0001_bank.sql` đã sửa trực tiếp vì chưa triển khai: thêm risk_json bất biến sau draft, restricted_until thay đổi được, cho nâng yêu cầu OTP khi draft. Áp theo thứ tự 0000 rồi 0001 trên DB mới; không áp lại 0001 vào DB local đã dùng bản A0. Dùng DB mới cho thử nghiệm này, không xóa DB v1. Chưa phát hành hay đổi URL công khai.
+Khi triển khai: build lại `dist/server/index.js`, gắn D1 binding `DB`, áp migration theo thứ tự `0000_init.sql` → `0001_bank.sql` → `0002_expiry.sql` (DB đã có 0000/0001 chỉ áp 0002), đặt ba biến trên và phục vụ cùng origin qua HTTPS. Giữ riêng hai `Set-Cookie`, không cache JSON v2; cookie dùng HttpOnly/SameSite=Lax/Path=/ và Secure trên HTTPS. Dùng IP từ proxy tin cậy cho hạn mức; dev chỉ nghe loopback. Cấp trước tài khoản chuyên viên được bảo vệ trước khi mở đăng ký công khai: allowlist username tự nó không ngăn người khác đăng ký chiếm tên. Chưa triển khai hay đổi URL công khai trong đợt này.
+
+Mỗi lần tạo phiên mới, một batch dọn phiên/khách/OTP hết hạn và bản ghi chống lặp, giới hạn tần suất quá 24 giờ. Xóa danh tính, PIN, danh bạ, thông báo, audit riêng và lệnh chưa ghi sổ có thể xóa của khách; tài khoản cần cho lịch sử đối ứng chuyển sang chủ hệ thống vô danh, đóng băng và không thể đăng nhập. Giữ nguyên cả hai vế sổ cái cùng audit của tài khoản còn sống. Lookup vẫn xác nhận tên khi nhập đúng số tài khoản; lookup/tạo lệnh/lưu người nhận dùng chung hạn mức 30 lượt/phút/người để giảm dò số, không cam kết che sự tồn tại của số hợp lệ.
 
 ## Dữ liệu và công cụ
 

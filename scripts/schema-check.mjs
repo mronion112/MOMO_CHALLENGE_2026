@@ -44,7 +44,7 @@ try {
     'otp_challenges', 'beneficiaries', 'notifications', 'audit_events', 'watchlist', 'bank_idempotency'];
   const tables = (await rows("SELECT name FROM sqlite_master WHERE type = 'table'")).map(row => row.name);
   assert.ok(expected.every(name => tables.includes(name)));
-  assert.deepEqual((await rows('SELECT version FROM nhipan_schema ORDER BY version')).map(row => row.version), [0, 1]);
+  assert.deepEqual((await rows('SELECT version FROM nhipan_schema ORDER BY version')).map(row => row.version), [0, 1, 2]);
   assert.equal(await scalar('PRAGMA foreign_keys'), null); // pragma không có cột n
   assert.equal((await db.prepare('PRAGMA foreign_keys').first()).foreign_keys, 1);
   assert.equal(await scalar('SELECT COUNT(*) AS n FROM accounts'), 6);
@@ -170,6 +170,16 @@ try {
   await assert.rejects(run("UPDATE bank_transfers SET risk_json='{}' WHERE id='t-risk-verify'"),/IMMUTABLE_TRANSFER/);
   await assert.rejects(run("UPDATE bank_transfers SET otp_required=1 WHERE id='t-risk-verify'"),/IMMUTABLE_TRANSFER/);
   console.log('PASS restricted_until mutable/validated, risk_json valid/one-shot/immutable and monotonic draft OTP');
+  for (const [command,error] of [
+    ["DELETE FROM audit_events WHERE user_id='u-a'",/IMMUTABLE_AUDIT_EVENT/],
+    ["DELETE FROM ledger_entries WHERE transfer_id='t-good'",/IMMUTABLE_LEDGER/],
+    ["DELETE FROM bank_transfers WHERE id='t-good'",/IMMUTABLE_TRANSFER/],
+    ["UPDATE accounts SET user_id='usr-system-source' WHERE id='a-test'",/IMMUTABLE_ACCOUNT/],
+  ]) {
+    await assert.rejects(db.batch([statement('INSERT INTO bank_cleanup (id,now) VALUES (1,?)',now+86400000),statement(command)]),error);
+    assert.equal(await scalar('SELECT COUNT(*) AS n FROM bank_cleanup'),0);
+  }
+  console.log('PASS ngoại lệ cleanup không cho xóa sổ cái/audit còn sống hay đổi chủ tài khoản thành viên');
   console.log('PASS 12 tables, seeds/Luhn, atomic completion, balances, double-entry, duplicate completion, insufficient funds/batch rollback, late audit rollback, states, immutability and system topup');
 } finally { db.close(); }
 
@@ -189,7 +199,7 @@ try {
     try {
       assert.equal((await upgraded.prepare("SELECT balance FROM workspaces WHERE id = 'legacy'").first()).balance, 20000000);
       assert.equal((await upgraded.prepare('SELECT COUNT(*) AS n FROM accounts').first()).n, 6);
-      assert.deepEqual((await upgraded.prepare('SELECT version FROM nhipan_schema ORDER BY version').all()).results.map(r => r.version), [0, 1]);
+      assert.deepEqual((await upgraded.prepare('SELECT version FROM nhipan_schema ORDER BY version').all()).results.map(r => r.version), [0, 1, 2]);
     } finally { upgraded.close(); }
   }
   console.log('PASS legacy v1 upgrade and idempotent reopen');

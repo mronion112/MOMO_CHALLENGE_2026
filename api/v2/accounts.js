@@ -8,12 +8,16 @@ export async function ownedAccount(ctx, accountId) {
 }
 export async function lookup(ctx) {
   if ([...ctx.url.searchParams.keys()].some(k => k !== 'number') || ctx.url.searchParams.getAll('number').length !== 1) reject(400, 'Tham số tra cứu không hợp lệ.');
-  await limit(ctx.db, 'lookup:'+ctx.user.id, ctx.now, 30, 60000);
+  await payeeLimit(ctx);
   const number = ctx.url.searchParams.get('number'); numberInput(number);
-  const row = await q(ctx.db, "SELECT a.*,w.reason FROM accounts a LEFT JOIN watchlist w ON w.account_id=a.id WHERE a.number=? AND a.kind='payment' AND a.status='active'", [number]).first();
+  const row = await findPayee(ctx, number);
   if (!row) reject(404, 'Không tìm thấy tài khoản.');
   return json(payeeView(row));
 }
+// Share one budget across every endpoint that can reveal whether a payee exists.
+export const payeeLimit = ctx => limit(ctx.db, 'lookup:'+ctx.user.id, ctx.now, 30, 60000);
+export const eligiblePayee = "SELECT a.id FROM accounts a JOIN users u ON u.id=a.user_id WHERE a.number=? AND a.kind='payment' AND a.status='active' AND (u.expires_at IS NULL OR u.expires_at>?)";
+export const findPayee = (ctx, number) => q(ctx.db, `SELECT a.*,w.reason FROM accounts a LEFT JOIN watchlist w ON w.account_id=a.id WHERE a.id IN (${eligiblePayee})`, [number,ctx.now]).first();
 export async function entries(ctx, accountId) {
   await ownedAccount(ctx, accountId);
   const params = ctx.url.searchParams, filters = {}, clauses = ['l.account_id=?'], args = [accountId];

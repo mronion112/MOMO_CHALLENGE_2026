@@ -53,6 +53,7 @@ export class BankWrite extends Write {
     const key = ctx.request.headers.get('Idempotency-Key');
     if (!key || !/^[\x20-\x7e]{1,128}$/.test(key)) reject(400, 'Thiếu hoặc sai Idempotency-Key.');
     super(ctx.db, ctx.user.id, ctx.url.pathname, key, body, ctx.now, { table: 'bank_idempotency', scopeColumn: 'scope_id', method: ctx.request.method, epoch: true });
+    this.fail(401,'Phiên không hợp lệ hoặc đã hết hạn.',`NOT EXISTS(SELECT 1 FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.id=? AND s.user_id=? AND s.expires_at>? AND (u.expires_at IS NULL OR u.expires_at>?))`,[ctx.session.id,ctx.user.id,ctx.now,ctx.now]);
   }
   failJSON(status, sql, args = [], predicate = '1=1', conditions = []) {
     this.operations.push(q(this.db, `UPDATE bank_idempotency SET http_status=?, response=(${sql}) WHERE ${this.where} AND (${predicate})`, [status, ...args, ...this.scope, ...conditions]));

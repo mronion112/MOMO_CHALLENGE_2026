@@ -1,6 +1,7 @@
 import { q, id, token, hash, cookie, setCookie, fields, pinInput, accountNumber, userView, accountView, audit, limit, reject, json, DAY } from './common.js';
-import { hashSecret, verifySecret, dummyVerify, needsRehash } from './password.js';
+import { hashSecret, verifyLoginSecret, iterations, needsRehash } from './password.js';
 import { COMMON_PASSWORDS } from './common-passwords.js';
+import { cleanup } from './cleanup.js';
 
 const LOGIN_ERROR = 'Tên đăng nhập hoặc mật khẩu không đúng.';
 function usernameInput(value) {
@@ -49,13 +50,16 @@ async function register(ctx, guest) {
   if (!guest) passwordInput(body.password, username);
   const [passwordHash, pinHash] = await Promise.all([guest ? null : hashSecret(body.password, env), hashSecret(pin, env)]);
   const uid = id(), aid = id(), tid = id(), sid = id(), secret = token();
+  const previous = await hash(cookie(ctx.request,'nhip_an_session') || '');
   try {
     await db.batch([
+      ...cleanup(ctx),
       q(db, 'INSERT INTO users (id,username,display_name,kind,password_hash,pin_hash,created_at,expires_at) VALUES (?,?,?,?,?,?,?,?)', [uid, username, displayName, guest?'guest':'member', passwordHash, pinHash, now, guest?now+DAY:null]),
       q(db, 'INSERT INTO accounts (id,user_id,number,name,created_at) VALUES (?,?,?,?,?)', [aid, uid, accountNumber(), displayName, now]),
       q(db, "INSERT INTO bank_transfers (id,from_account_id,to_account_id,amount,kind,note,created_at) VALUES (?,'acc-system-source',?,20000000,'topup','Số dư khởi tạo',?)", [tid, aid, now]),
       q(db, "UPDATE bank_transfers SET status='completed',completed_at=? WHERE id=?", [now, tid]),
       await sessionStatement(ctx, uid, secret, sid), audit(db, uid, 'registered', now, {client:ctx.clientHash}),
+      q(db,'DELETE FROM sessions WHERE token_hash=?',[previous]),
     ]);
   } catch (error) {
     if (String(error).includes('users.username')) reject(409, 'Tên đăng nhập đã được sử dụng.');
@@ -69,7 +73,8 @@ async function checkPassword(ctx, username, secret, user) {
   const key = await hash('login:' + username), { db, now } = ctx;
   const throttle = await q(db, 'SELECT * FROM auth_throttle WHERE key=?', [key]).first();
   if (throttle?.locked_until > now) reject(423, 'Đăng nhập đang bị khóa tạm. Vui lòng thử lại sau.', {lockedUntil:throttle.locked_until});
-  const valid = user?.password_hash ? await verifySecret(secret, user.password_hash) : await dummyVerify(secret, ctx.env);
+  const storedWork = await q(db,"SELECT MAX(CAST(substr(password_hash,length('$pbkdf2-sha256$v=1$i=')+1) AS INTEGER)) AS work FROM users WHERE kind='member'").first('work');
+  const valid = await verifyLoginSecret(secret,user?.password_hash,Math.max(iterations(ctx.env),storedWork || 0));
   if (!valid) {
     const statements = [q(db, `INSERT INTO auth_throttle (key,fails,window_start,locked_until) VALUES (?,1,?,NULL)
       ON CONFLICT(key) DO UPDATE SET
@@ -77,7 +82,8 @@ async function checkPassword(ctx, username, secret, user) {
         window_start=CASE WHEN locked_until IS NOT NULL AND locked_until<=? THEN ? ELSE window_start END,
         locked_until=CASE WHEN locked_until>? THEN locked_until WHEN locked_until IS NOT NULL AND locked_until<=? THEN NULL WHEN fails>=4 THEN ? ELSE NULL END RETURNING fails`,
     [key, now, now, now, now, now, now, now+900000])];
-    if (user) statements.push(audit(db, user.id, 'login_failed', now));
+    // Same SQL schedule for existing and absent usernames (no early return).
+    statements.push(q(db,"INSERT INTO audit_events (id,user_id,kind,detail_json,created_at) SELECT ?,id,'login_failed','{}',? FROM users WHERE username=? AND kind='member'",[id(),now,username]));
     await db.batch(statements);
     reject(401, LOGIN_ERROR);
   }
@@ -90,12 +96,13 @@ async function login(ctx) {
   const user = await q(ctx.db, "SELECT * FROM users WHERE username=? AND kind='member'", [username]).first();
   const throttleKey = await checkPassword(ctx, username, secret, user);
   const nextToken = token(), sid = id(), {db,now} = ctx;
-  const statements = [q(db, `INSERT INTO sessions (id,user_id,token_hash,created_at,last_seen_at,expires_at)
+  const statements = [...cleanup(ctx),q(db, `INSERT INTO sessions (id,user_id,token_hash,created_at,last_seen_at,expires_at)
     SELECT ?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM users WHERE id=? AND password_hash=?)
     AND NOT EXISTS(SELECT 1 FROM auth_throttle WHERE key=? AND locked_until>?)`,
     [sid,user.id,await hash(nextToken),now,now,now+900000,user.id,user.password_hash,throttleKey,now]),
     q(db, `INSERT INTO audit_events (id,user_id,kind,detail_json,created_at) SELECT ?,?,'login',?,? WHERE EXISTS(SELECT 1 FROM sessions WHERE id=?)`,[id(),user.id,JSON.stringify({client:ctx.clientHash}),now,sid]),
-    q(db,'DELETE FROM auth_throttle WHERE key=? AND EXISTS(SELECT 1 FROM sessions WHERE id=?)',[throttleKey,sid])];
+    q(db,'DELETE FROM auth_throttle WHERE key=? AND EXISTS(SELECT 1 FROM sessions WHERE id=?)',[throttleKey,sid]),
+    q(db,'DELETE FROM sessions WHERE token_hash=? AND id<>? AND EXISTS(SELECT 1 FROM sessions WHERE id=?)',[await hash(cookie(ctx.request,'nhip_an_session') || ''),sid,sid])];
   if (needsRehash(user.password_hash, ctx.env)) statements.push(q(db, 'UPDATE users SET password_hash=? WHERE id=? AND password_hash=? AND EXISTS(SELECT 1 FROM sessions WHERE id=?)', [await hashSecret(secret, ctx.env),user.id,user.password_hash,sid]));
   statements.push(q(db,'SELECT id FROM sessions WHERE id=?',[sid]));
   const results = await db.batch(statements);
