@@ -52,6 +52,7 @@ CREATE TABLE accounts (
   kind TEXT NOT NULL DEFAULT 'payment' CHECK (kind IN ('payment', 'system')),
   balance INTEGER NOT NULL DEFAULT 0 CHECK (typeof(balance) = 'integer' AND balance BETWEEN -9007199254740991 AND 9007199254740991),
   status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'frozen')),
+  restricted_until INTEGER CHECK (restricted_until IS NULL OR (typeof(restricted_until) = 'integer' AND restricted_until BETWEEN 0 AND 9007199254740991)),
   created_at INTEGER NOT NULL CHECK (typeof(created_at) = 'integer' AND created_at BETWEEN 0 AND 9007199254740991),
   CHECK ((kind = 'system' AND number = 'NGUON-NAP-THU') OR
     (kind = 'payment' AND length(number) = 12 AND number NOT GLOB '*[^0-9]*' AND balance >= 0))
@@ -72,6 +73,7 @@ CREATE TABLE bank_transfers (
   context_json TEXT,
   features_json TEXT,
   assessment_json TEXT,
+  risk_json TEXT CHECK (risk_json IS NULL OR json_valid(risk_json)),
   final_choice TEXT CHECK (final_choice IN ('cancel', 'hold', 'verified')),
   sender_answer TEXT CHECK (sender_answer IN ('yes', 'unsure', 'no')),
   review TEXT CHECK (review IN ('checked', 'follow_up', 'false_alarm')),
@@ -203,12 +205,13 @@ CREATE TABLE bank_idempotency (
 CREATE INDEX bank_idempotency_created ON bank_idempotency (created_at);
 --> statement-breakpoint
 CREATE TRIGGER accounts_immutable BEFORE UPDATE ON accounts
+-- balance, status, name and restricted_until may change; identity may not.
 WHEN NEW.id IS NOT OLD.id OR NEW.user_id IS NOT OLD.user_id OR NEW.number IS NOT OLD.number
   OR NEW.kind IS NOT OLD.kind OR NEW.created_at IS NOT OLD.created_at
 BEGIN SELECT RAISE(ABORT, 'IMMUTABLE_ACCOUNT'); END;
 --> statement-breakpoint
 CREATE TRIGGER bank_transfers_start_draft BEFORE INSERT ON bank_transfers
-WHEN NEW.status <> 'draft' OR NEW.assessment_json IS NOT NULL OR NEW.final_choice IS NOT NULL
+WHEN NEW.status <> 'draft' OR NEW.assessment_json IS NOT NULL OR NEW.risk_json IS NOT NULL OR NEW.final_choice IS NOT NULL
   OR NEW.sender_answer IS NOT NULL OR NEW.pin_verified_at IS NOT NULL OR NEW.completed_at IS NOT NULL
 BEGIN SELECT RAISE(ABORT, 'INVALID_INITIAL_STATE'); END;
 --> statement-breakpoint
@@ -223,7 +226,8 @@ CREATE TRIGGER bank_transfers_immutable BEFORE UPDATE ON bank_transfers
 WHEN NEW.id IS NOT OLD.id OR NEW.from_account_id IS NOT OLD.from_account_id
   OR NEW.to_account_id IS NOT OLD.to_account_id OR NEW.amount IS NOT OLD.amount
   OR NEW.note IS NOT OLD.note OR NEW.kind IS NOT OLD.kind OR NEW.created_at IS NOT OLD.created_at
-  OR NEW.otp_required IS NOT OLD.otp_required
+  OR (NEW.otp_required IS NOT OLD.otp_required AND NOT (OLD.status = 'draft' AND NEW.status = 'draft' AND OLD.otp_required = 0 AND NEW.otp_required = 1))
+  OR (NEW.risk_json IS NOT OLD.risk_json AND NOT (OLD.status = 'draft' AND NEW.status <> 'draft' AND OLD.risk_json IS NULL AND NEW.risk_json IS NOT NULL))
   OR (OLD.assessment_json IS NOT NULL AND (NEW.context_json IS NOT OLD.context_json
     OR NEW.features_json IS NOT OLD.features_json OR NEW.assessment_json IS NOT OLD.assessment_json))
   OR (OLD.final_choice IS NOT NULL AND NEW.final_choice IS NOT OLD.final_choice)
