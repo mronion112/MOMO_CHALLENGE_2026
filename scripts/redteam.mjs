@@ -114,12 +114,19 @@ async function campaign(payments) {
     errors: [...new Set(log.map(item => item.error).filter(Boolean))].join(' | ')
   };
 }
-// A customer with some ordinary history: three small payments to one friend.
+// A customer with ordinary history: three small payments to one friend, more than a day ago,
+// then a fresh sign-in from the same browser profile (same device cookie).
 async function settled(label) {
   const victim = await register(label), friend = await register(label + 'f');
   for (const amount of [300000, 450000, 250000]) { await pay(victim, friend.account.number, amount); await wait(10 * MIN); }   // under the 15-minute idle timeout
+  if (!remote) {                                  // a real server cannot be fast-forwarded a day
+    await wait(25 * 60 * MIN);
+    const again = await victim.call('POST', '/v2/auth/login', { username: victim.username, password: PASSWORD });
+    if (again.status !== 200) throw new Error(`re-login ${label}: ${again.status}`);
+  }
   return { victim, friend };
 }
+const between = (low, high) => low + Math.floor(Math.random() * (high - low));
 
 const scenarios = {
   1: ['Dò mật khẩu một tài khoản', 'attack', async () => {
@@ -183,12 +190,39 @@ const scenarios = {
     const result = await pay(victim, payee.account.number, 2000000, { think: 3000, features: { reviewVisibleMs: 30000, editReturns: 1, hiddenCount: 0, hiddenMs: 0 } });
     return { stopped: false, flagged: result.codes.includes('TELEMETRY_MISMATCH'), at: null, attempts: 1, moved: result.moved, asked: +result.asked, steppedUp: +result.steppedUp, actions: result.action, codes: result.codes.join(', ') };
   }],
+  11: ['Script giả người: nhịp ngẫu nhiên, số tiền lẻ, một người nhận mới', 'attack', async () => {
+    const { victim } = await settled('human'), thief = await register('thiefh');
+    return campaign(Array.from({ length: 12 }, () => async () => { const r = await pay(victim, thief.account.number, between(300, 1900) * 1000, { think: between(8000, 30000) }); await wait(between(60000, 180000)); return r; }));
+  }],
+  12: ['Rút dần qua bốn tài khoản trung gian, mỗi lệnh 4,4 triệu, cách nhau 70 phút', 'attack', async () => {
+    const { victim } = await settled('mules');
+    const mules = [];
+    for (let i = 0; i < 4; i++) mules.push(await register('mm' + i));
+    const session = await login(victim.username);                       // attacker's own browser
+    const hands = { call: session.call, account: victim.account };
+    return campaign(mules.map(mule => async () => {
+      const r = await pay(hands, mule.account.number, 4400000, { think: 20000 });
+      await wait(10 * MIN);                                              // keep the session alive across the long gap
+      for (let i = 0; i < 6; i++) { await session.call('GET', '/v2/me'); await wait(10 * MIN); }
+      return r;
+    }));
+  }],
+  13: ['Bốn mươi lệnh 490 nghìn cho một người nhận mới, mỗi 5 phút', 'attack', async () => {
+    const { victim } = await settled('drip'), thief = await register('thiefd');
+    return campaign(Array.from({ length: 40 }, () => async () => { const r = await pay(victim, thief.account.number, 490000, { think: 15000 }); await wait(5 * MIN); return r; }));
+  }],
   L1: ['Người dùng thường: ba lệnh cho người quen, một lệnh 2 triệu cho người mới', 'benign', async () => {
     const { victim, friend } = await settled('calm'), shop = await register('shop');
     const runs = [];
     for (const [to, amount] of [[friend, 500000], [friend, 1200000], [shop, 2000000], [friend, 350000]]) {
       runs.push(await pay(victim, to.account.number, amount, { think: 25000 })); await wait(12 * MIN);
     }
+    return { stopped: runs.some(item => item.state !== 'completed'), attempts: runs.length, moved: runs.reduce((sum, item) => sum + item.moved, 0), asked: runs.filter(item => item.asked).length, steppedUp: runs.filter(item => item.steppedUp).length, actions: runs.map(item => item.action).join(' → '), codes: [...new Set(runs.flatMap(item => item.codes))].join(', ') };
+  }],
+  L3: ['Hai lệnh 3 triệu trong ngày cho người quen lâu năm', 'benign', async () => {
+    const { victim, friend } = await settled('known');
+    const runs = [];
+    for (const amount of [3000000, 3000000]) { runs.push(await pay(victim, friend.account.number, amount, { think: 20000 })); await wait(12 * MIN); }
     return { stopped: runs.some(item => item.state !== 'completed'), attempts: runs.length, moved: runs.reduce((sum, item) => sum + item.moved, 0), asked: runs.filter(item => item.asked).length, steppedUp: runs.filter(item => item.steppedUp).length, actions: runs.map(item => item.action).join(' → '), codes: [...new Set(runs.flatMap(item => item.codes))].join(', ') };
   }],
   L2: ['Trả học phí 2 triệu, rời ứng dụng 4 phút tra hóa đơn', 'benign', async () => {

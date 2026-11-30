@@ -51,12 +51,14 @@ const RULES = [
   ['STRUCTURING_NEAR_LIMIT', 35, f => ge(f.velocity.nearThreshold24h, 2),
     f => `${f.velocity.nearThreshold24h} lệnh trong 24 giờ nằm sát dưới một ngưỡng kiểm tra.`],
   // Same weight as the context rule: the slices add up to a transfer that would have been asked about.
+  // Counted across ALL new payees, so spreading slices over several fresh accounts does not help,
+  // and never for an established payee, so two payments to a long-known person stay quiet.
   ['STRUCTURING_SPLIT', 60,
-    f => lt(f.transfer.amount, 5000001) && ge(f.velocity.sumToPayee24h, 1) && ge(f.velocity.sumToPayee24h + f.transfer.amount, 5000001),
-    f => `Tổng chuyển cho cùng người nhận trong 24 giờ lên ${vnd(f.velocity.sumToPayee24h + f.transfer.amount)}, chia thành nhiều lệnh nhỏ.`],
+    f => f.payee.isNew === true && lt(f.transfer.amount, 5000001) && ge(f.velocity.sumToNewPayees24h, 1) && ge(f.velocity.sumToNewPayees24h + f.transfer.amount, 5000001),
+    f => `Tổng chuyển cho người nhận mới trong 24 giờ lên ${vnd(f.velocity.sumToNewPayees24h + f.transfer.amount)}, chia thành nhiều lệnh nhỏ.`],
   ['STRUCTURING_CONTINUED', 50,
-    f => lt(f.transfer.amount, 5000001) && ge(f.velocity.sumToPayee24h, 5000001),
-    f => `Người nhận này đã nhận ${vnd(f.velocity.sumToPayee24h)} trong 24 giờ qua nhiều lệnh nhỏ, và vẫn đang nhận thêm.`],
+    f => f.payee.isNew === true && lt(f.transfer.amount, 5000001) && ge(f.velocity.sumToNewPayees24h, 5000001),
+    f => `Người nhận mới đã nhận ${vnd(f.velocity.sumToNewPayees24h)} trong 24 giờ qua nhiều lệnh nhỏ, và vẫn đang nhận thêm.`],
   ['PASS_THROUGH', 40,
     f => f.payee.isNew === true && lt(f.sender.msSinceInbound, 30 * MIN) && ge(f.transfer.amount, 0.8 * f.sender.lastInboundAmount) && ge(f.sender.lastInboundAmount, 1000000),
     f => `Tiền vừa nhận ${mins(f.sender.msSinceInbound)} phút trước được chuyển tiếp gần hết cho người nhận mới.`],
