@@ -126,7 +126,12 @@ export function evaluateRisk(facts, features = null) {
   const behavior = assess(context, features, 'combined');
   const reasons = [];
   if (behavior.action === 'verify') {
-    reasons.push({ code: f.payee.flagged === true ? 'PAYEE_FLAGGED' : 'CONTEXT_OR_BEHAVIOR', points: f.payee.flagged === true ? 70 : 60, text: behavior.reasons[0] });
+    // Written for the sender to read first; assess() keeps its own analyst wording in behavior.reasons.
+    reasons.push(f.payee.flagged === true
+      ? { code: 'PAYEE_FLAGGED', points: 70, text: 'Tài khoản nhận nằm trong danh sách cảnh báo mô phỏng.' }
+      : { code: 'CONTEXT_OR_BEHAVIOR', points: 60, text: context.amountBand === 'high'
+        ? 'Bạn đang chuyển một khoản trên 5 triệu đồng cho người nhận mới.'
+        : 'Bạn đang chuyển cho người nhận mới và đã sửa hoặc dừng lại lâu hơn thường lệ ở bước xem lại.' });
   }
   for (const [code, points, test, text] of RULES) {
     if (test(f)) reasons.push({ code, points, text: text(f) });
