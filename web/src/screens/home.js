@@ -2,7 +2,7 @@ import * as api from '../api.js';
 import { money, dateTime } from '../format.js';
 import { el, link, button, empty, sampleNote } from '../components.js';
 export async function home() {
-  const [{ user }, { accounts }] = await Promise.all([api.me(), api.accounts()]);
+  const { user, accounts } = await api.me();
   const root = el('section', 'stack');
   root.append(el('p', 'eyebrow', 'KHÔNG GIAN CỦA BẠN'), el('h1', '', `Chào ${user.displayName}`), sampleNote());
   const account = accounts[0];

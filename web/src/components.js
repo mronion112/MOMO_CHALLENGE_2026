@@ -50,4 +50,4 @@ export function toast(message) {
   document.getElementById('toast').textContent = message;
   toastTimer = setTimeout(() => { document.getElementById('toast').textContent = ''; }, 4500);
 }
-export const sampleNote = () => el('p', 'notice', 'Bản mẫu giao diện · danh tính và giao dịch đều hư cấu. Chưa tạo tài khoản hay chuyển tiền.');
+export const sampleNote = () => el('p', 'notice', 'Dữ liệu mẫu · danh tính, phiên, số dư và giao dịch đều mô phỏng trên trình duyệt. Không chuyển tiền thật.');

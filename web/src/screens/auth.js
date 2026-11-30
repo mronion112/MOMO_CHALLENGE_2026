@@ -33,7 +33,7 @@ export function authForm(registering) {
     try {
       await (registering ? api.register(values) : api.login(values));
       form.reset();
-      if (root.isConnected) { navigate('home'); toast('Đang xem tài khoản mẫu; chưa xác thực hay lưu tài khoản.'); }
+      if (root.isConnected) { navigate('home'); toast('Đã mở phiên mô phỏng trên trình duyệt.'); }
     } catch (error) {
       feedback.textContent = error.status === 423
         ? `Tạm khóa. Thử lại sau ${Math.max(1, Math.ceil((error.retryAfter || 900) / 60))} phút.`

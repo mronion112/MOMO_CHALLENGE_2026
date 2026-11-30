@@ -1,0 +1,17 @@
+import * as api from '../api.js';
+import {page,input,action,el,detail} from './shared.js';
+import {money,dateTime} from '../format.js';
+export async function history(){
+ const root=page('Lịch sử và sao kê'),account=(await api.me()).accounts[0];
+ const filters=el('div','stack');root.append(filters);
+ const q=input(filters,'search','Tìm theo tên hoặc lời nhắn'),from=input(filters,'from','Từ ngày','date'),to=input(filters,'to','Đến ngày','date');
+ const label=el('label','','Chiều tiền');label.htmlFor='direction';const direction=el('select');direction.id='direction';for(const [value,text]of [['','Tất cả'],['credit','Tiền vào'],['debit','Tiền ra']]){const o=el('option','',text);o.value=value;direction.append(o);}filters.append(label,direction);
+ const list=el('div','stack');let cursor=null,generation=0,query={};
+ const more=action(root,'Tải thêm',()=>load(false),'secondary');
+ async function load(reset){const version=++generation;if(reset){query={q:q.input.value,direction:direction.value,from:from.input.value?new Date(`${from.input.value}T00:00:00+07:00`).getTime():undefined,to:to.input.value?new Date(`${to.input.value}T23:59:59.999+07:00`).getTime():undefined};if(query.from>query.to){from.setError('Ngày bắt đầu phải trước ngày kết thúc.');return;}cursor=null;list.replaceChildren();}
+ const data=await api.entries(account.id,{...query,cursor});if(version!==generation)return;
+ for(const row of data.entries){const day=new Intl.DateTimeFormat('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'}).format(new Date(row.createdAt));let group=[...list.children].find(n=>n.dataset.day===day);if(!group){group=el('section','stack');group.dataset.day=day;group.append(el('h2','',day));list.append(group);}action(group,`${row.direction==='credit'?'+':'−'}${money(row.amount)} · ${row.counterparty.displayName} · ${row.note}`,()=>detail(root,row,money,dateTime),'secondary');}
+ if(!list.children.length)list.append(el('p','','Không có giao dịch phù hợp.'));cursor=data.nextCursor;more.hidden=!cursor;
+ }
+ action(filters,'Áp dụng bộ lọc',()=>load(true));root.insertBefore(list,more);await load(true);return root;
+}

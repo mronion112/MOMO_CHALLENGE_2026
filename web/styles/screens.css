@@ -18,3 +18,11 @@
 .entry-amount { font-size:15px; text-align:right; }
 .credit { color:var(--teal); }
 @media(max-width:350px) { .entry { grid-template-columns:minmax(0,1fr); } .entry-amount { text-align:left; } .card { padding:18px; } }
+select { width:100%; min-width:0; min-height:48px; padding:12px; font:inherit; background:var(--paper); border:1px solid var(--line); border-radius:10px; }
+.stack > *, .field { min-width:0; }
+.check-row { display:flex; align-items:center; gap:12px; min-height:48px; }
+.check-row input { flex:0 0 44px; width:44px; height:44px; }
+summary { min-height:44px; padding:10px 0; cursor:pointer; }
+.button { max-width:100%; overflow-wrap:anywhere; }
+.steps { flex-wrap:wrap; }
+.steps li { min-width:42px; }

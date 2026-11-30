@@ -5,9 +5,17 @@ import { login } from './screens/login.js';
 import { register } from './screens/register.js';
 import { home } from './screens/home.js';
 import { comingSoon } from './screens/coming-soon.js';
+import * as api from './api.js';
+import * as telemetry from './telemetry.js';
+import { transfer } from './screens/transfer.js';
+import { history } from './screens/history.js';
+import { beneficiaries } from './screens/beneficiaries.js';
+import { topup } from './screens/topup.js';
+import { notifications } from './screens/notifications.js';
+import { settings } from './screens/settings.js';
 const main = document.getElementById('main');
 const nav = document.getElementById('navigation');
-const screens = { welcome, login, register, home };
+const screens = { welcome, login, register, home, transfer, history, beneficiaries, topup, notifications, settings };
 const titles = Object.fromEntries([...navigation.map(([route, label]) => [route, label]), ['topup', 'Nạp thử'], ['beneficiaries', 'Danh bạ']]);
 const navLinks = navigation.map(([route, label, symbol]) => {
   const anchor = el('a'); anchor.href = `#/${route}`;
@@ -17,6 +25,18 @@ const navLinks = navigation.map(([route, label, symbol]) => {
 let generation = 0;
 async function render(route) {
   const current = ++generation;
+  telemetry.setPhase(null);
+  telemetry.setAuxiliary(false);
+  telemetry.setBusy(false);
+  let session = null;
+  try { session = await api.me(); } catch (error) {
+    if (error.status !== 401) { main.replaceChildren(empty('Chưa kiểm tra được phiên', error.message)); return; }
+  }
+  if (current !== generation) return;
+  nav.hidden = !session;
+  if (!session && !['welcome','login','register'].includes(route)) {
+    location.replace('#/welcome'); return;
+  }
   for (const [name, anchor] of navLinks) {
     if (name === route) anchor.setAttribute('aria-current', 'page'); else anchor.removeAttribute('aria-current');
   }
@@ -35,3 +55,10 @@ async function render(route) {
   }
 }
 startRouter(render);
+setInterval(async () => {
+  try {
+    const session = await api.me();
+    const label = navLinks.find(([name]) => name === 'notifications')[1].lastChild;
+    label.textContent = session.unread ? `Thông báo (${session.unread})` : 'Thông báo';
+  } catch { /* Phiên vắng: thanh điều hướng đã được route guard ẩn. */ }
+}, 10000);
