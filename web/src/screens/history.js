@@ -3,6 +3,15 @@ import {page,input,action,el,detail} from './shared.js';
 import {money,dateTime} from '../format.js';
 export async function history(){
  const root=page('Lịch sử và sao kê'),account=(await api.me()).accounts[0];
+ const unfinished=el('details','card stack');unfinished.append(el('summary','','Lệnh chưa hoàn tất'));root.append(unfinished);
+ async function loadUnfinished(){
+  try{const {cases}=await api.cases.list();const rows=cases.filter(c=>['held','cancelled','verify'].includes(c.status)).sort((a,b)=>b.createdAt-a.createdAt);
+   unfinished.replaceChildren(el('summary','','Lệnh chưa hoàn tất'));
+   for(const c of rows){const row=el('div','stack');row.append(el('strong','',({held:'Đã dừng',cancelled:'Đã hủy',verify:'Đang hỏi thêm'})[c.status]),el('p','',c.to.displayName),el('p','numeric',money(c.amount)),el('p','hint',dateTime(c.createdAt)));unfinished.append(row);}
+   if(!rows.length)unfinished.append(el('p','','Không có lệnh chưa hoàn tất.'));
+  }catch(error){unfinished.append(el('p','',api.errorMessage(error)));action(unfinished,'Thử lại',loadUnfinished,'secondary');}
+ }
+ await loadUnfinished();
  const filters=el('div','stack');root.append(filters);
  const q=input(filters,'search','Tìm theo tên hoặc lời nhắn'),from=input(filters,'from','Từ ngày','date'),to=input(filters,'to','Đến ngày','date');
  const label=el('label','','Chiều tiền');label.htmlFor='direction';const direction=el('select');direction.id='direction';for(const [value,text]of [['','Tất cả'],['credit','Tiền vào'],['debit','Tiền ra']]){const o=el('option','',text);o.value=value;direction.append(o);}filters.append(label,direction);

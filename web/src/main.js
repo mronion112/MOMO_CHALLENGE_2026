@@ -21,7 +21,7 @@ const analystLink=link('Bàn chuyên viên','analyst','text');analystLink.classL
 const screens = { analyst, welcome, login, register, home, transfer, history, beneficiaries, topup, notifications, settings };
 const titles = Object.fromEntries([...navigation.map(([route, label]) => [route, label]), ['topup', 'Nạp thử'], ['beneficiaries', 'Danh bạ']]);
 const navLinks = navigation.map(([route, label, symbol]) => {
-  const anchor = el('a'); anchor.href = `#/${route}`;
+  const anchor = el('a'); anchor.href = `#/${route}`; anchor.setAttribute('aria-label',label);
   const glyph = icon(route);
   anchor.append(glyph, el('span', '', label)); nav.append(anchor); return [route, anchor];
 });
@@ -46,9 +46,10 @@ async function render(route) {
   if (current !== generation) return;
   nav.hidden = !session; analystLink.hidden = !session;
   hadSession = !!session;
+  if(session) updateUnread(session.unread);
   if(session) sessionExpired=false;
   if (!started) { started = true; if(session && route !== 'home') { location.replace('#/home'); return; } }
-  if(session && ['welcome','login','register'].includes(route)) { location.replace('#/home'); return; }
+  if(session && ['welcome','login','register'].includes(route) && !(route==='register' && session.user.kind==='guest')) { location.replace('#/home'); return; }
   if (!session && !['welcome','login','register'].includes(route)) {
     location.replace('#/welcome'); return;
   }
@@ -67,14 +68,15 @@ async function render(route) {
     const failure = empty(error.status === 404 ? 'Chưa khả dụng' : 'Chưa tải được', error.status === 404 ? 'Máy chủ chưa triển khai tính năng này.' : api.errorMessage(error));
     failure.append(button('Thử lại', () => render(route))); main.replaceChildren(failure);
   } finally {
-    if (generation === current) { main.removeAttribute('aria-busy'); main.focus({ preventScroll: true }); window.scrollTo(0, 0); }
+    if (generation === current) { main.removeAttribute('aria-busy'); const heading=main.querySelector('h1,h2')||main;heading.tabIndex=-1;heading.focus({preventScroll:true}); window.scrollTo(0, 0); }
   }
 }
 startRouter(render);
-setInterval(async () => {
-  try {
-    const session = await api.me();
-    const label = navLinks.find(([name]) => name === 'notifications')[1].lastChild;
-    label.textContent = session.unread ? `Thông báo (${session.unread})` : 'Thông báo';
-  } catch { /* Phiên vắng: thanh điều hướng đã được route guard ẩn. */ }
-}, 10000);
+function updateUnread(unread) {
+ const anchor=navLinks.find(([name])=>name==='notifications')[1];
+ const label=unread?`Thông báo (${unread} chưa đọc)`:'Thông báo';
+ anchor.lastChild.textContent=label;anchor.setAttribute('aria-label',label);
+}
+async function refreshUnread(){if(!hadSession)return;try{updateUnread((await api.me()).unread);}catch{/* Route guard handles expired sessions. */}}
+window.addEventListener('bank-operation',refreshUnread);
+setInterval(refreshUnread,15000);
