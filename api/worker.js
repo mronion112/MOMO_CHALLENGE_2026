@@ -1,4 +1,4 @@
-import { assess } from '../risk/index.js';
+import { assess, explain } from '../risk/index.js';
 
 /* Ví thử, không xử lý tiền thật. Binding D1: env.DB.
  * Cookie và dữ liệu hết hạn sau 24 giờ; dọn dữ liệu hết hạn khi tạo phiên mới.
@@ -203,11 +203,13 @@ async function session(db, request, url, body, now) {
   shape(body, []);
   const existing = await authenticate(db, request, now, true);
   if (existing) return json({ balance: existing.balance, workspaceId: existing.id });
-  const bucket = Math.floor(now / 3600000);
+  // ponytail: 30 phiên mới mỗi 6 phút cho một IP (300/giờ) để một phòng giám khảo chung NAT không bị chặn.
+  // Giữ trần 30 vì CHECK của bảng session_limits; muốn trần khác thì thêm migration đổi CHECK.
+  const bucket = Math.floor(now / 360000);
   const bucketKey = await hash((request.headers.get('CF-Connecting-IP') || 'local') + ':' + bucket);
   const allowed = await statement(db, `INSERT INTO session_limits (bucket_key, hits, expires_at) VALUES (?, 1, ?)
     ON CONFLICT(bucket_key) DO UPDATE SET hits = hits + 1 WHERE hits < 30 RETURNING hits`,
-    [bucketKey, (bucket + 1) * 3600000]).first();
+    [bucketKey, (bucket + 1) * 360000]).first();
   if (!allowed) reject(429, 'Đã tạo quá nhiều phiên, vui lòng thử lại sau.');
   const secret = token();
   const workspaceId = id();
@@ -302,10 +304,13 @@ async function handle(request, env) {
   const wid = workspace.id;
 
   if (method === 'GET' && path === '/v1/cases') {
-    const { results } = await statement(db, `SELECT id, recipient, amount, status, assessment_json, review, created_at
-      FROM transfers WHERE workspace_id = ? ORDER BY created_at DESC, id ASC`, [wid]).all();
+    const { results } = await statement(db, `SELECT id, recipient, amount, status, context_json, features_json, assessment_json,
+      final_choice, review, created_at FROM transfers WHERE workspace_id = ? ORDER BY created_at DESC, id ASC`, [wid]).all();
+    // context, features và finalChoice là dữ liệu đã lưu của đúng ca; chỉ đọc, null khi ca chưa được đánh giá.
+    const stored = text => text === null ? null : JSON.parse(text);
     return json({ cases: results.map(row => ({ id: row.id, recipient: row.recipient, amount: row.amount,
-      status: row.status, assessment: row.assessment_json === null ? null : JSON.parse(row.assessment_json),
+      status: row.status, context: stored(row.context_json), features: stored(row.features_json),
+      assessment: stored(row.assessment_json), finalChoice: row.final_choice,
       review: row.review, createdAt: row.created_at })) });
   }
   if (method === 'GET' && assessmentRoute) {
@@ -327,7 +332,8 @@ async function handle(request, env) {
     const phase = features !== null && Object.prototype.hasOwnProperty.call(features, 'phase')
       ? evaluate(context, features, 'phase').assessment
       : structuredClone(combined);
-    return json({ baseline, combined, phase });
+    // explain chỉ để chuyên viên đọc; không đổi quyết định đã lưu.
+    return json({ baseline, combined, phase, explain: explain(features) });
   }
 
   const key = request.headers.get('Idempotency-Key');

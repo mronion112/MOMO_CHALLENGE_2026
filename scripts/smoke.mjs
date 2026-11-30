@@ -48,7 +48,12 @@ assert.equal(score.action,'verify');
 assert.equal((await a('assessments/'+score.assessmentId)).assessmentId,score.assessmentId);
 await b('assessments/'+score.assessmentId,undefined,undefined,404);
 assert.deepEqual(compare.phase, compare.combined);
-assert.deepEqual(Object.keys(compare).sort(), ['baseline', 'combined', 'phase']);
+assert.deepEqual(Object.keys(compare).sort(), ['baseline', 'combined', 'explain', 'phase']);
+assert.equal(compare.explain, null);
+const heldCase = cases.cases.find(c => c.id === high.id);
+assert.equal(heldCase.finalChoice, 'hold');
+assert.deepEqual(heldCase.context, { newPayee: true, amountBand: 'high' });
+assert.equal(heldCase.features, null);
 
 const { assess: phaseAssess } = await import('../risk/index.js');
 const phaseGuest = guest();
@@ -75,6 +80,11 @@ async function phaseReplay(features, context = mediumContext) {
   assert.deepEqual(replay.phase, features && Object.hasOwn(features, 'phase')
     ? phaseAssess(structuredClone(context), structuredClone(features), 'phase')
     : replay.combined);
+  const stored = (await phaseGuest('cases')).cases.find(row => row.id === draft.id);
+  assert.deepEqual(stored.features, features);
+  assert.deepEqual(stored.context, context);
+  assert.equal(stored.finalChoice, null);
+  assert.equal(replay.explain.nearest.length, 3);
   return replay;
 }
 await phaseReplay(legacy);
