@@ -80,7 +80,7 @@ final class Journey implements Serializable {
         } else if (amount > 500_000L && distant) {
             reason = "Người nhận mới, số tiền ở dải trung bình và thao tác xem lại khác bộ mẫu minh họa."; status = Status.VERIFY;
         } else {
-            reason = consent ? "Điều kiện hỏi thêm chưa được kích hoạt." : "Đã kiểm tra theo người nhận và số tiền.";
+            reason = consent ? "Chưa đủ căn cứ để hỏi thêm. Riêng việc rời ví không làm phát sinh cảnh báo." : "Đã kiểm tra theo người nhận và số tiền.";
             complete();
         }
     }
@@ -100,6 +100,11 @@ final class Journey implements Serializable {
             this.rows = rows; this.scale = scale; this.k = k; this.threshold = threshold;
         }
         boolean unusual(long... input) {
+            if (distance(input) <= threshold) return false;
+            if (input[2] == 0 && input[3] == 0) return true;
+            return distance(input[0], input[1], 0, 0) > threshold;
+        }
+        private double distance(long... input) {
             double[] distances = new double[rows.length];
             for (int i = 0; i < rows.length; i++) {
                 double sum = 0;
@@ -111,7 +116,7 @@ final class Journey implements Serializable {
             Arrays.sort(distances);
             double sum = 0;
             for (int i = 0; i < k; i++) sum += distances[i];
-            return sum / k > threshold;
+            return sum / k;
         }
     }
 }

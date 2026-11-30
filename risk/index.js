@@ -1,7 +1,7 @@
 import artifact from './model.js';
-import { vector, neighbors } from './fit-core.js';
+import { vector, distance } from './fit-core.js';
 
-export const POLICY_VERSION = 'illustrative-policy-v2';
+export const POLICY_VERSION = 'illustrative-policy-v3';
 export const PHASE_POLICY_VERSION = `${POLICY_VERSION}:phase-v1`;
 export const PHASE_CONTRACT_VERSION = 'phase-observation-v1';
 
@@ -12,6 +12,14 @@ const PHASE_LIMITS = Object.freeze({
   reviewPauseCount: 17280
 });
 
+function validPhase(phase) {
+  return phase && typeof phase === 'object' && !Array.isArray(phase) &&
+    Reflect.ownKeys(phase).length === 4 &&
+    Object.entries(PHASE_LIMITS).every(([key, maximum]) =>
+      Object.hasOwn(phase, key) && Number.isSafeInteger(phase[key]) &&
+      phase[key] >= 0 && phase[key] <= maximum);
+}
+
 function assessPhase(context, features) {
   const incumbent = assess(context, features, 'combined');
   // Historical records are replayed unchanged; never infer phase from aggregates.
@@ -19,11 +27,7 @@ function assessPhase(context, features) {
     return incumbent;
   }
   const phase = features.phase;
-  if (!phase || typeof phase !== 'object' || Array.isArray(phase) ||
-      Reflect.ownKeys(phase).length !== 4 ||
-      !Object.entries(PHASE_LIMITS).every(([key, maximum]) =>
-        Object.hasOwn(phase, key) && Number.isSafeInteger(phase[key]) &&
-        phase[key] >= 0 && phase[key] <= maximum)) {
+  if (!validPhase(phase)) {
     throw new TypeError('Invalid features.phase');
   }
   if (incumbent.coverage !== 'sufficient') {
@@ -37,8 +41,7 @@ function assessPhase(context, features) {
     };
   }
 
-  const selected = neighbors(vector(features), artifact);
-  const rawDistance = selected.reduce((sum, item) => sum + item.distance, 0) / selected.length;
+  const rawDistance = distance(vector(features), artifact);
   const exceedsThreshold = rawDistance > artifact.threshold;
   const eligible = context.newPayee && context.amountBand === 'medium';
   const amountReady = phase.amountPauseCount >= 2;
@@ -124,10 +127,14 @@ export function assess(context, features, policy = 'combined') {
     ]);
   }
 
-  const selected = neighbors(values, artifact);
-  const rawDistance = selected.reduce((sum, item) => sum + item.distance, 0) / selected.length;
+  const rawDistance = distance(values, artifact);
   const exceedsThreshold = rawDistance > artifact.threshold;
-  const behaviorVerify = context.newPayee && context.amountBand === 'medium' && exceedsThreshold;
+  const interrupted = values[2] > 0 || values[3] > 0;
+  const phase = features.phase;
+  const phaseEvidence = validPhase(phase) && phase.amountPauseCount >= 2 && phase.reviewPauseCount >= 1;
+  const eligible = context.newPayee && context.amountBand === 'medium' && exceedsThreshold;
+  const foregroundEvidence = eligible && interrupted && distance([values[0], values[1], 0, 0], artifact) > artifact.threshold;
+  const behaviorVerify = eligible && (!interrupted || foregroundEvidence || phaseEvidence);
   const verify = contextVerify || behaviorVerify;
   const score = rawDistance / (1 + rawDistance);
   const reasons = [
@@ -140,5 +147,10 @@ export function assess(context, features, policy = 'combined') {
     `Đã xem màn hình xác nhận ${values[0]} ms, quay lại sửa ${values[1]} lần.`,
     `Ứng dụng bị ẩn ${values[2]} lần, tổng cộng ${values[3]} ms.`
   ];
+  if (eligible && interrupted) {
+    reasons.push(foregroundEvidence ? 'Các thao tác trong ví vẫn vượt ngưỡng khi bỏ hai số đo rời ví.'
+      : phaseEvidence ? 'Ghi nhận thêm nhiều khoảng nghỉ ở cả bước nhập tiền và bước xem lại.'
+      : 'Việc rời ví đơn lẻ chưa đủ căn cứ để yêu cầu xác minh.');
+  }
   return result(verify ? 'verify' : 'continue', 'sufficient', reasons, score);
 }

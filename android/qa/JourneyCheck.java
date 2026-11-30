@@ -26,7 +26,9 @@ public final class JourneyCheck {
         need(j.visible[5]==17000 && j.hiddenCount==0 && j.status==DONE,"in-app invoice");
         j.confirm(280000,m); need(j.balance==18_000_000,"duplicate confirm");
         j=review(2_000_000,true); j.hide(7900,false); j.show(247900); j.confirm(259900,m);
-        need(j.status==VERIFY && j.hiddenMs==240000 && j.visible[5]==17000 && j.balance==20_000_000,"external interruption");
+        need(j.status==DONE && j.hiddenMs==240000 && j.visible[5]==17000 && j.balance==18_000_000,"external interruption");
+        j=review(2_000_000,true); j.edits=10; j.hide(7900,false); j.show(247900); j.confirm(259900,m);
+        need(j.status==VERIFY,"external interruption plus repeated edits");
         j.resolve(false); j.resolve(true); need(j.status==HELD && j.balance==20_000_000,"hold is final");
         j=review(6_000_000,false); j.confirm(9000,m); need(j.status==VERIFY,"high amount");
         j.resolve(true); j.resolve(true); need(j.balance==14_000_000,"single debit after verification");
