@@ -18,3 +18,89 @@
 .entry-amount { font-size:15px; text-align:right; }
 .credit { color:var(--teal); }
 @media(max-width:350px) { .entry { grid-template-columns:minmax(0,1fr); } .entry-amount { text-align:left; } .card { padding:18px; } }
+select { width:100%; min-width:0; min-height:48px; padding:12px; font:inherit; background:var(--paper); border:1px solid var(--line); border-radius:10px; }
+.stack > *, .field { min-width:0; }
+.check-row { display:flex; align-items:center; gap:12px; min-height:48px; }
+.check-row input { flex:0 0 44px; width:44px; height:44px; }
+summary { min-height:44px; padding:10px 0; cursor:pointer; }
+.button { max-width:100%; overflow-wrap:anywhere; }
+.steps { flex-wrap:wrap; }
+.steps li { min-width:42px; }
+
+/* C6: bố cục ngân hàng, vùng thông báo riêng không phủ nội dung. */
+body { height:100vh; height:100dvh; display:flex; flex-direction:column; overflow:hidden; background:#e8e3e9; }
+.site-header { flex-shrink:0; width:100%; background:var(--cream); order:0; }
+main { width:100%; flex:1; min-height:0; overflow-y:auto; padding-bottom:28px; background:var(--cream); order:1; scrollbar-gutter:stable; }
+.bottom-nav { position:static; transform:none; flex-shrink:0; margin:0 auto; order:3; }
+.toast { position:static; transform:none; width:100%; max-width:480px; margin:0 auto; border-radius:0; flex-shrink:0; order:2; padding:10px 16px; font-size:15px; }
+.icon { width:24px; height:24px; flex-shrink:0; }
+.icon-button { width:44px; height:44px; min-height:44px; padding:10px; justify-self:start; border:1px solid var(--line); }
+.steps { flex-wrap:nowrap; gap:5px; align-items:center; }
+.steps li { display:flex; align-items:center; justify-content:center; gap:5px; flex:0 0 auto; border:0; padding:0; min-width:28px; }
+.steps li + li::before { content:''; height:1px; width:8px; background:var(--line); }
+.steps [aria-current=step] { flex:1; }
+.step-number { display:grid; place-items:center; width:26px; height:26px; border:1px solid var(--line); border-radius:50%; font-variant-numeric:tabular-nums; }
+.steps [aria-current=step] .step-number { background:var(--teal); color:white; border-color:var(--teal); }
+.step-label { display:none; white-space:nowrap; }
+.steps [aria-current=step] .step-label { display:inline; }
+.account-card { background:linear-gradient(125deg,#342438,#4b354e); box-shadow:0 12px 24px #34243818; gap:8px; }
+.account-card .balance { font-size:34px; }
+.account-card h2 { font:650 20px/1.4 var(--sans); }
+.account-heading { min-width:0; }
+.account-number { user-select:all; }
+.quick-actions { grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px; }
+.quick-actions .button { display:flex; flex-direction:column; padding:10px 2px; gap:9px; font-size:15px; font-weight:500; background:none; }
+.quick-actions .icon { box-sizing:content-box; padding:12px; border-radius:16px; background:var(--teal-pale); }
+.entry { grid-template-columns:32px minmax(0,1fr) auto; gap:3px 8px; align-items:center; }
+.entry-icon { grid-column:1; grid-row:1 / 3; color:var(--teal); }
+.entry-title { grid-column:2; font-size:15px; }
+.entry-amount { grid-column:3; text-align:right; font-size:15px; }
+.entry small { grid-column:2 / 4; }
+.recipient { display:flex; gap:12px; justify-content:start; text-align:left; padding:14px; }
+.avatar { width:44px; height:44px; flex:0 0 44px; display:grid; place-items:center; background:var(--plum-pale); border-radius:50%; color:var(--ink); }
+.recipient-text { display:grid; gap:3px; min-width:0; }
+.badge { display:inline-block; justify-self:start; border-radius:7px; padding:3px 8px; font-size:12px; background:var(--teal-pale); color:var(--teal); }
+.field .amount-input { font-size:30px; font-weight:650; font-variant-numeric:tabular-nums; padding:16px 10px; }
+.amount-presets { display:flex; flex-wrap:wrap; gap:6px; }
+.amount-presets .button { flex:1; padding:10px 6px; font-size:15px; }
+.receipt { border-top:4px solid var(--teal); }
+.receipt-row { display:flex; justify-content:space-between; gap:16px; padding:10px 0; border-bottom:1px dashed var(--line); }
+.receipt-row > * { min-width:0; overflow-wrap:anywhere; }
+.receipt-row strong { text-align:right; }
+.pin-group { border:0; padding:0; margin:0; min-width:0; }
+.pin-group legend { margin-bottom:12px; font-weight:650; }
+.pin-boxes { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:4px; }
+.pin-boxes input { width:100%; min-width:0; height:52px; border:1px solid var(--line); border-radius:9px; background:var(--paper); text-align:center; font-size:22px; }
+.result-icon { display:grid; place-items:center; width:84px; height:84px; border-radius:50%; margin:8px auto; }
+.result-icon .icon { width:46px; height:46px; }
+.risk-continue { background:#e4f1e9; color:#205b46; }
+.risk-step_up { background:#e7eef9; color:#294c7a; }
+.risk-verify { background:#fff0ce; color:#725015; }
+.risk-hold { background:#fbe5d9; color:#853d22; }
+.risk-block { background:#f8e0e5; color:#8d293e; }
+.loading::before { display:none; }
+.skeleton { height:84px; border-radius:16px; background:linear-gradient(100deg,var(--line),var(--paper),var(--line)); background-size:200% 100%; animation:shimmer 1.5s ease-in-out infinite; }
+@keyframes shimmer { to { background-position:-200% 0; } }
+.analyst-layout { display:grid; gap:24px; }
+.case-row { display:grid; gap:8px; justify-items:start; text-align:left; }
+.case-detail { scroll-margin-top:16px; }
+.reason { gap:6px; }
+progress { width:100%; height:12px; accent-color:currentColor; }
+.timeline { padding-left:22px; margin:0; }
+.timeline li { gap:5px; padding:0 0 20px 8px; border-left:1px solid var(--line); }
+.policy { padding:14px 0; border-bottom:1px solid var(--line); }
+@media(min-width:900px) {
+ .analyst-view main,.analyst-view .site-header { max-width:none; }
+ .analyst-view main { padding-inline:32px; }
+ .analyst-layout { grid-template-columns:minmax(280px,1fr) minmax(0,2fr); align-items:start; }
+}
+@media(max-width:350px) {
+ main { padding-inline:12px; scrollbar-gutter:auto; }
+ .steps { gap:3px; }
+ .steps li + li::before { width:4px; }
+ .card { padding:16px; }
+ .entry { grid-template-columns:24px minmax(0,1fr) auto; gap:4px; }
+}
+
+.desktop-analyst { display:none; }
+@media(min-width:900px) { .desktop-analyst { display:inline-flex; } }

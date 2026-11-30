@@ -1,22 +1,57 @@
+import {icon} from './icons.js';
+import {analyst} from './screens/analyst.js';
 import { startRouter, navigation } from './router.js';
-import { el, loading, empty, button } from './components.js';
+import { el, loading, empty, button, link } from './components.js';
 import { welcome } from './screens/welcome.js';
 import { login } from './screens/login.js';
 import { register } from './screens/register.js';
 import { home } from './screens/home.js';
 import { comingSoon } from './screens/coming-soon.js';
+import * as api from './api.js';
+import * as telemetry from './telemetry.js';
+import { transfer } from './screens/transfer.js';
+import { history } from './screens/history.js';
+import { beneficiaries } from './screens/beneficiaries.js';
+import { topup } from './screens/topup.js';
+import { notifications } from './screens/notifications.js';
+import { settings } from './screens/settings.js';
 const main = document.getElementById('main');
 const nav = document.getElementById('navigation');
-const screens = { welcome, login, register, home };
+const analystLink=link('Bàn chuyên viên','analyst','text');analystLink.classList.add('desktop-analyst');analystLink.hidden=true;document.querySelector('.site-header').append(analystLink);
+const screens = { analyst, welcome, login, register, home, transfer, history, beneficiaries, topup, notifications, settings };
 const titles = Object.fromEntries([...navigation.map(([route, label]) => [route, label]), ['topup', 'Nạp thử'], ['beneficiaries', 'Danh bạ']]);
 const navLinks = navigation.map(([route, label, symbol]) => {
   const anchor = el('a'); anchor.href = `#/${route}`;
-  const icon = el('span', 'nav-symbol', symbol); icon.setAttribute('aria-hidden', 'true');
-  anchor.append(icon, el('span', '', label)); nav.append(anchor); return [route, anchor];
+  const glyph = icon(route);
+  anchor.append(glyph, el('span', '', label)); nav.append(anchor); return [route, anchor];
 });
-let generation = 0;
+let generation = 0, started = false, hadSession = false, sessionExpired = false;
+sessionStorage.removeItem('nhip-an-bank-mock');
+window.addEventListener('bank-logged-out', () => { hadSession=false; sessionExpired=false; telemetry.reset(); });
+window.addEventListener('bank-session-expired', () => {
+  if (!hadSession) return;
+  hadSession = false; sessionExpired = true; ++generation;
+  telemetry.reset(); nav.hidden = true; analystLink.hidden = true;
+  main.replaceChildren(); location.replace('#/welcome');
+});
 async function render(route) {
-  const current = ++generation;
+  const current = ++generation; document.body.classList.toggle('analyst-view',route==='analyst');
+  telemetry.setPhase(null);
+  telemetry.setAuxiliary(false);
+  telemetry.setBusy(false);
+  let session = null;
+  try { session = await api.me(); } catch (error) {
+    if (error.status !== 401) { main.replaceChildren(empty('Chưa kiểm tra được phiên', error.message)); return; }
+  }
+  if (current !== generation) return;
+  nav.hidden = !session; analystLink.hidden = !session;
+  hadSession = !!session;
+  if(session) sessionExpired=false;
+  if (!started) { started = true; if(session && route !== 'home') { location.replace('#/home'); return; } }
+  if(session && ['welcome','login','register'].includes(route)) { location.replace('#/home'); return; }
+  if (!session && !['welcome','login','register'].includes(route)) {
+    location.replace('#/welcome'); return;
+  }
   for (const [name, anchor] of navLinks) {
     if (name === route) anchor.setAttribute('aria-current', 'page'); else anchor.removeAttribute('aria-current');
   }
@@ -24,14 +59,22 @@ async function render(route) {
   try {
     const screen = await (screens[route] ? screens[route]() : comingSoon(titles[route]));
     if (generation !== current) return;
-    main.replaceChildren(screen);
+    if(route === 'welcome' && sessionExpired) screen.prepend(el('p','notice','Phiên đã hết hạn'));
+    main.replaceChildren(screen); main.scrollTop=0;
     document.title = `${screen.querySelector('h1')?.textContent || 'Nhịp An'} · Nhịp An Sandbox`;
-  } catch {
+  } catch (error) {
     if (generation !== current) return;
-    const failure = empty('Chưa tải được', 'Vui lòng thử lại để xem dữ liệu mẫu.');
+    const failure = empty(error.status === 404 ? 'Chưa khả dụng' : 'Chưa tải được', error.status === 404 ? 'Máy chủ chưa triển khai tính năng này.' : api.errorMessage(error));
     failure.append(button('Thử lại', () => render(route))); main.replaceChildren(failure);
   } finally {
     if (generation === current) { main.removeAttribute('aria-busy'); main.focus({ preventScroll: true }); window.scrollTo(0, 0); }
   }
 }
 startRouter(render);
+setInterval(async () => {
+  try {
+    const session = await api.me();
+    const label = navLinks.find(([name]) => name === 'notifications')[1].lastChild;
+    label.textContent = session.unread ? `Thông báo (${session.unread})` : 'Thông báo';
+  } catch { /* Phiên vắng: thanh điều hướng đã được route guard ẩn. */ }
+}, 10000);

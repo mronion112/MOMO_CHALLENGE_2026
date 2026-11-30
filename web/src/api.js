@@ -1,39 +1,81 @@
-// MẪU C0–C2: không fetch, không cookie/token, không lưu dữ liệu nhập.
-// Chữ ký tạm theo NGAN-HANG-SO.md §5, chờ contracts/v2.md của lane A.
-export const MOCK = true;
-const user = { id: 'sample-user', username: 'minh_an', displayName: 'Minh An', kind: 'guest' };
-const account = { id: 'sample-account', number: '0000000101', name: 'Minh An', kind: 'payment', balance: 20000000, status: 'active' };
-const rows = [
-  ['sample-5', 'Nhận từ Vườn Mây', 'credit', 300000, '2026-12-01T09:20:00+07:00'],
-  ['sample-4', 'Gửi Lam Chi', 'debit', 150000, '2026-11-30T18:10:00+07:00'],
-  ['sample-3', 'Học phí Lớp Mầm', 'debit', 650000, '2026-11-29T10:30:00+07:00'],
-  ['sample-2', 'Nạp tiền thử', 'credit', 500000, '2026-11-28T08:15:00+07:00'],
-  ['sample-1', 'Số dư khởi tạo', 'credit', 20000000, '2026-11-27T08:00:00+07:00']
-].map(([id, note, direction, amount, createdAt]) => ({ id, accountId: account.id, note, direction, amount, createdAt }));
-const sample = async value => {
-  await new Promise(resolve => setTimeout(resolve, 180));
-  return structuredClone(value);
+// Cookie authentication; unresolved writes retain their key and exact body in memory.
+const pending = new Map();
+export let demoPin = null;
+export function clearSession() {
+  pending.clear(); demoPin = null;
+  globalThis.sessionStorage?.removeItem('nhip-an-bank-mock');
+  globalThis.sessionStorage?.removeItem('bank-last-transfer');
+}
+export function errorMessage(error) {
+  if (error.status === 429) return 'Thao tác quá nhanh';
+  const until = error.lockedUntil ?? error.restrictedUntil;
+  return (error.message || 'Mất kết nối. Hãy thử lại cùng thao tác.')
+    + (error.remainingAttempts != null ? ` Còn ${error.remainingAttempts} lần thử.` : '')
+    + (until ? ` Mở lại lúc ${new Date(until).toLocaleString('vi-VN')}.` : '');
+}
+function expired() {
+  clearSession();
+  globalThis.dispatchEvent?.(new Event('bank-session-expired'));
+}
+async function request(path, method = 'GET', body) {
+  const writing = method !== 'GET', keyed = writing && !path.startsWith('/auth/');
+  const identity = method + ':' + path + ':' + JSON.stringify(body);
+  const operation = pending.get(identity) || {key: crypto.randomUUID(), body: JSON.stringify(body)};
+  if (keyed) pending.set(identity, operation);
+  let response, data;
+  try {
+    response = await fetch('/v2' + path, {method, credentials: 'same-origin', cache: 'no-store',
+      headers: {Accept: 'application/json', 'Content-Type': 'application/json', ...(keyed ? {'Idempotency-Key': operation.key} : {})},
+      ...(writing ? {body: operation.body} : {})});
+    data = await response.json();
+  } catch (cause) { throw Object.assign(new Error('Mất kết nối. Chưa xác định kết quả; thử lại cùng thao tác.'), {status: 0, cause}); }
+  if (response.status < 500) pending.delete(identity);
+  if (!response.ok) {
+    const error = Object.assign(new Error(data.error), data, {status: response.status});
+    // Confirm also uses 401 for PIN/OTP. Probe the session before deciding to sign out.
+    if (response.status === 401 && !path.startsWith('/auth/')) {
+      if (path === '/me') expired();
+      else { try { await me(); } catch (probe) { if (probe.status !== 401) throw error; } }
+    }
+    throw error;
+  }
+  return data;
+}
+const post = (path, body = {}) => request(path, 'POST', body);
+const idPath = id => encodeURIComponent(id);
+const query = values => { const params = new URLSearchParams(); for (const [k,v] of Object.entries(values)) if(v != null && v !== '') params.set(k,v); return params.size ? '?' + params : ''; };
+export async function guest() { clearSession(); const data = await post('/auth/guest'); demoPin = data.demoPin; return data; }
+export async function register({username,displayName,password,pin}) { clearSession(); return post('/auth/register',{username,displayName,password,pin}); }
+export async function login({username,password}) { clearSession(); return post('/auth/login',{username,password}); }
+export async function logout() { const data = await post('/auth/logout'); clearSession(); globalThis.dispatchEvent?.(new Event('bank-logged-out')); return data; }
+export async function logoutAll() { const data = await post('/auth/logout-all'); clearSession(); globalThis.dispatchEvent?.(new Event('bank-logged-out')); return data; }
+export const me = () => request('/me');
+export const lookup = number => request('/accounts/lookup' + query({number}));
+export function entries(accountId,{cursor,from,to,direction,min,max,q}={}) { return request(`/accounts/${idPath(accountId)}/entries` + query({cursor,from,to,direction,min,max,q})); }
+export const topup = ({accountId,amount}) => post('/topups',{accountId,amount});
+export const createTransfer = ({fromAccountId,toNumber,amount,note}) => post('/transfers',{fromAccountId,toNumber,amount,note});
+export const requestOtp = id => post(`/transfers/${idPath(id)}/otp`);
+export const confirmTransfer = (id,{pin,otp,features}) => post(`/transfers/${idPath(id)}/confirm`,{pin,otp,features});
+export const respondTransfer = (id,{choice,answer}) => post(`/transfers/${idPath(id)}/respond`,{choice,answer});
+export const getTransfer = id => request(`/transfers/${idPath(id)}`);
+export const beneficiaries = {
+ async list() { return (await request('/beneficiaries')).beneficiaries; },
+ add: ({toNumber,nickname}) => post('/beneficiaries',{toNumber,nickname}),
+ async rename(id,nickname) { const row = (await this.list()).find(row => row.id === id); if(!row) throw Object.assign(new Error('Không tìm thấy liên hệ.'),{status:404}); return request(`/beneficiaries/${idPath(id)}`,'PATCH',{toNumber:row.number,nickname}); },
+ remove: id => request(`/beneficiaries/${idPath(id)}`,'DELETE',{})
 };
-export async function me() { return sample({ user, accounts: [account], unread: 0 }); }
-// Adapter của GET /v2/me; kế hoạch chưa định nghĩa GET /v2/accounts.
-export async function accounts() { return sample({ accounts: [account] }); }
-export async function entries(accountId, query = {}) {
-  let result = accountId === account.id ? rows : [];
-  if (query.direction) result = result.filter(row => row.direction === query.direction);
-  if (query.q) result = result.filter(row => row.note.toLocaleLowerCase('vi').includes(query.q.toLocaleLowerCase('vi')));
-  if (query.from) result = result.filter(row => new Date(row.createdAt).getTime() >= Number(query.from));
-  if (query.to) result = result.filter(row => new Date(row.createdAt).getTime() <= Number(query.to));
-  if (query.min != null) result = result.filter(row => row.amount >= Number(query.min));
-  if (query.max != null) result = result.filter(row => row.amount <= Number(query.max));
-  return sample({ entries: query.cursor ? [] : result, nextCursor: null });
-}
-export async function login({ username, password }) {
-  // Chỉ minh họa gửi biểu mẫu; KHÔNG xác thực tài khoản thật.
-  void username; void password;
-  return sample({ user });
-}
-export async function register({ username, displayName, password, pin }) {
-  void username; void displayName; void password; void pin;
-  return sample({ user, account });
-}
-export async function guest() { return sample({ user, account, demoPin: '123456' }); }
+export const notifications = {
+ async list({after}={}) { return (await request('/notifications'+query({after}))).notifications; },
+ markRead: ({ids,all}) => post('/notifications/read',{ids,all})
+};
+export const sandbox = {
+ async directory() { return (await request('/sandbox/directory')).accounts; },
+ async otpInbox() { return (await request('/sandbox/otp-inbox')).messages; }
+};
+export const changePassword = ({current,next}) => post('/me/password',{current,next});
+export const changePin = ({password,nextPin}) => post('/me/pin',{password,nextPin});
+export const cases = {
+ list: () => request('/cases'), get: id => request(`/cases/${idPath(id)}`),
+ compare: id => post(`/cases/${idPath(id)}/compare`),
+ review: (id,{review,note}) => post(`/cases/${idPath(id)}/review`,{review,note})
+};

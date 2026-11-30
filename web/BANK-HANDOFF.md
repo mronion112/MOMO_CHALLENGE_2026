@@ -1,46 +1,27 @@
-﻿# Bàn giao C0 + C1/C2 tĩnh · lane business-03
+# Bàn giao nối API v2 · business-03 (C) · Claude Fable
 
-URL: `/bank.html`; mở mặc định `#/welcome`. Nhánh `role/web`, không commit.
+Giao diện gọi `/v2` cùng origin, dùng cookie máy chủ. Không còn dữ liệu tài khoản/ca/OTP giả trong trình duyệt. localStorage chỉ giữ lựa chọn đo thao tác; sessionStorage chỉ giữ ID giao dịch cần khôi phục. PIN khách chỉ ở bộ nhớ, lấy từ `guest().demoPin` và hiện ở trang chủ/bước PIN.
 
-## Tệp và điểm ghép của lane A
+Mọi ghi ngoài `/auth/*` gửi Idempotency-Key. Lỗi mạng/5xx giữ khóa và body trong bộ nhớ để thử lại; confirm giữ nguyên cả features. Khóa không được giữ qua tải lại trang: giao dịch có ID được kiểm tra qua GET trước khi tiếp tục; không tự báo thành công khi chưa có phản hồi máy chủ. Lỗi giữ status, error message và remainingAttempts/lockedUntil/restrictedUntil. 401 PIN/OTP kiểm tra me trước khi quyết định hết phiên; 423 hiện thời điểm mở lại, 429 hiện “Thao tác quá nhanh”.
 
-- `web/bank.html`: khung độc lập, chỉ tải `/bank.js` và `/bank.css`.
-- `web/src/main.js`: khởi động, gắn màn, trạng thái tải/lỗi và chống phản hồi cũ ghi đè khi đổi màn.
-- `web/src/router.js`: hash và năm mục điều hướng; `navigate(route)`, `startRouter(render)`.
-- `web/src/api.js`: điểm duy nhất thay bằng lời gọi API thật; `MOCK = true`, hiện không có fetch hay lưu trữ.
-- `web/src/format.js`: VND vi-VN và ngày giờ Asia/Ho_Chi_Minh.
-- `web/src/components.js`: tạo DOM an toàn, nút/liên kết, ô nhập/lỗi/PIN, tiến trình bước, tải/trống, toast.
-- `web/src/screens/{welcome,login,register,auth,home,coming-soon}.js`: màn và biểu mẫu dùng chung.
-- `web/styles/{tokens,base,components,screens}.css`: gộp theo đúng thứ tự này.
-- `scripts/build.mjs`: chỉ thêm ba tài nguyên `/bank.html`, `/bank.js`, `/bank.css`; giữ cách phục vụ v1.
-- `e2e/bank-shell.mjs`: kiểm Chromium cho phạm vi C0–C2, không thay kiểm thử giao dịch C7.
+Khởi động me thành công vào trang chủ; thiếu phiên ở màn chào mừng. Hết phiên trong khi dùng xóa trạng thái phiên phía trình duyệt, về chào mừng với “Phiên đã hết hạn”. Logout chủ động không hiện thông báo hết phiên.
 
-## Chữ ký tạm chờ hợp đồng A
+Chuyển tiền: create → PIN → requestOtp/inbox khi cần → confirm; step_up với draft xin OTP rồi xác nhận lại; verify gửi choice hold với yes/unsure, verified với no sau checkbox. Continue/completed, hold, block được hiển thị theo kết quả máy chủ; sau kết quả tải me cập nhật số dư. Không còn nút hóa đơn giả.
 
-Tất cả trả Promise. Dựa vào NGAN-HANG-SO.md mục 5; chưa khẳng định tương thích hợp đồng v2 chưa được cung cấp.
+Toast tự ẩn sau 4 giây, chiếm vùng riêng trong flex layout, không position fixed phủ tác vụ. Bàn chuyên viên chỉ còn một chú thích ngắn.
 
-| Hàm | Phản hồi mẫu / điểm ghép |
-|---|---|
-| `me()` | `{user, accounts, unread}` → GET /v2/me |
-| `accounts()` | `{accounts}`; adapter của GET /v2/me, không tự đặt endpoint mới |
-| `entries(accountId, query = {})` | `{entries, nextCursor}` → GET /v2/accounts/:id/entries; query cursor/from/to/direction/min/max/q |
-| `login({username,password})` | `{user}` → POST /v2/auth/login |
-| `register({username,displayName,password,pin})` | `{user,account}` → POST /v2/auth/register |
-| `guest()` | `{user,account,demoPin}` → POST /v2/auth/guest |
+## Endpoint còn thiếu và khác biệt cần điều phối
 
-`user`: id, username, displayName, kind. `account`: id, number, name, kind, balance, status. `entry`: id, accountId, note, direction, amount, createdAt. Mẫu createdAt hiện là ISO; formatter nhận được cả ISO và milliseconds, cần A chốt. Lỗi giao diện nhận Error có message/status; nhánh 423 đọc retryAfter theo giây, hiện chưa có mô phỏng khóa và đếm ngược thực tế.
+- Router v2 hiện trả 404 cho GET/POST/PATCH/DELETE `/beneficiaries`, GET `/notifications`, POST `/notifications/read`, GET `/cases`, GET `/cases/:id`, POST `/cases/:id/compare`, POST `/cases/:id/review`. Hợp đồng đã nói các nhóm này thuộc gói sau: đây là khoảng trống triển khai đã biết, không tạo dữ liệu thay thế. Các màn báo chưa khả dụng; chuyển tiền vẫn dùng `/sandbox/directory` và lookup.
+- Hợp đồng chưa có endpoint hóa đơn; đã bỏ tra hóa đơn giả.
+- BankCase trong hợp đồng chưa có `risk`, trong khi thiết kế bàn chuyên viên cần risk.action/score/reasons. Cần thống nhất response trước khi bật bàn thật; endpoint hiện chưa có nên chưa kiểm được giao diện ca thật.
+- `respond` quyết định trạng thái theo choice, không theo answer: `hold + yes` trả held đúng yêu cầu giao diện; `verified + yes` vẫn có thể completed (smoke-v2 cũng dùng tổ hợp này). Không xem đây là lệch hợp đồng vì hợp đồng cho phép ba answer; giao diện luôn gửi hold khi trả lời Có/Chưa chắc.
 
-## Những gì là mẫu
+## Kiểm chứng
 
-Toàn bộ sáu hàm trong api.js trả fixture Minh An, tài khoản 0000000101, số dư 20 triệu và năm bút toán hư cấu. Auth bỏ dữ liệu nhập sau kiểm biểu mẫu; không tạo tài khoản, không kiểm mật khẩu, không tạo phiên, không lưu mật khẩu/PIN/token. Tải lại home đọc lại cùng fixture, không phải khôi phục phiên thật. Màn chào mừng/auth/home đều thông báo bản mẫu. Các màn còn lại chỉ hiện Sắp có.
+- `npm run build`, `node --check` toàn bộ web/src và e2e/bank-api.mjs.
+- `node e2e/bank-api.mjs`: fetch gọi thẳng handler v2 với SQLite migrations thật và lọ cookie; guest, register/login/me, lookup, OTP, đủ năm risk actions, verify yes → held, sao kê và cặp bút toán, nạp, mất phản hồi network/503 giữ khóa không ghi trùng, sai PIN/khóa PIN, 429 và logout → me 401.
+- `e2e/bank-contract.mjs` chuyển thành entry point của bài API thật, bỏ toàn bộ fixture assertions.
+- Chromium bị chặn: chưa kiểm hình ảnh/console đợt này. Điều phối cần xem 375px: welcome/auth, PIN khách thực, chuyển người thân qua OTP, người nhận cảnh báo → Có, toast tự tắt và vùng tác vụ không bị che. Bàn chuyên viên hiện báo chưa khả dụng do 404.
 
-PIN là một ô password dùng bàn phím số, đúng 6 chữ số, có nhãn và lỗi liên kết aria-describedby. Không có sáu tab stop riêng. Thành phần steps đã sẵn để C3 sử dụng; chưa dựng luồng chuyển tiền.
-
-Cần lane A chốt trường dữ liệu, lỗi 423/thời gian khóa và quy tắc mật khẩu phổ biến. Khi ghép thật phải bỏ MOCK, thay lớp api, nối phiên và lỗi xác thực; không dùng phản hồi mẫu làm dự phòng cho lỗi máy chủ.
-
-## Kiểm tra
-
-Chạy `npm run build`, `node scripts/smoke.mjs`, `node e2e/bank-shell.mjs`.
-E2E dùng Edge cài sẵn, có thể đặt BROWSER_PATH cho Chromium khác; chạy headless với profile tạm và no-sandbox để renderer chạy được trong môi trường kiểm hạn chế. Không áp dụng cờ này cho ứng dụng người dùng.
-E2E kiểm nội dung ba tài nguyên v1 khớp nguyên văn, CSP, dùng thử một chạm, lỗi tại ô và tên chứa markup, ẩn/hiện số dư, tải lại, 11 route ở 320/390/900px, vùng chạm ≥44px, tên dài, không gọi /v1 hay /v2 và không có lỗi JavaScript/CSP. Bỏ qua 404 favicon mặc định do ứng dụng không cung cấp favicon.
-Chưa kiểm Safari/Android thật, đăng nhập/khóa tài khoản thật hoặc giao dịch v2.
+Không sửa web/index.html, web/app.js, web/style.css; không sửa api/, risk/, scripts/; không thêm phụ thuộc; không commit hay chạy lệnh git ghi.

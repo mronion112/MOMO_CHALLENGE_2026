@@ -1,0 +1,17 @@
+// Nét vẽ riêng của Nhịp An; không dùng thư viện hoặc SVG dạng chuỗi HTML.
+const paths = {
+ back:'M15 5l-7 7 7 7M8 12h13', copy:'M8 8h12v13H8zM16 8V3H3v13h5',
+ eye:'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zm10-3a3 3 0 1 0 0 6 3 3 0 0 0 0-6',
+ transfer:'M5 17L19 3M9 3h10v10M4 21h16', topup:'M12 5v14M5 12h14',
+ beneficiaries:'M8 9a4 4 0 1 0 8 0 4 4 0 0 0-8 0M3 22v-3a9 9 0 0 1 18 0v3',
+ history:'M5 3h14v18H5zM8 8h8M8 12h8M8 16h5', home:'M3 11l9-8 9 8M5 10v11h14V10M10 21v-7h4v7',
+ notifications:'M5 17h14l-2-4V9a5 5 0 0 0-10 0v4zM10 21h4', settings:'M4 6h16M4 12h16M4 18h16M8 3v6M16 9v6M10 15v6',
+ credit:'M7 3v14M3 13l4 4 4-4M14 7h7M17 4v6', debit:'M7 21V7M3 11l4-4 4 4M14 17h7',
+ continue:'M5 12l5 5L20 6', step_up:'M12 3v12M7 8l5-5 5 5M5 21h14',
+ verify:'M9 8a3 3 0 1 1 5 2c-2 1-2 2-2 4M12 18v1', hold:'M8 5v14M16 5v14', block:'M6 10h12v11H6zM8 10V6a4 4 0 0 1 8 0v4'
+};
+export function icon(name) {
+ const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+ for(const [key,value] of Object.entries({viewBox:'0 0 24 24',fill:'none',stroke:'currentColor','stroke-width':'1.5','stroke-linecap':'round','stroke-linejoin':'round','aria-hidden':'true',focusable:'false',class:'icon'}))svg.setAttribute(key,value);
+ const path=document.createElementNS(svg.namespaceURI,'path');path.setAttribute('d',paths[name]||paths.verify);svg.append(path);return svg;
+}
