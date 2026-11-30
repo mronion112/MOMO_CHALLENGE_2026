@@ -78,11 +78,17 @@ assert.equal(run({ transfer: { msDraftToConfirm: 1000 }, velocity: { msSincePrev
 // A patient script that waits like a person is caught by volume instead.
 assert.equal(run({ velocity: { out1h: 10, out24h: 22 } }).action, 'verify');
 assert.equal(run({ velocity: { out1h: 10, out24h: 22, alerts1h: 3 } }).action, 'hold');
+// Clicking through the question or the OTP repeatedly escalates on its own.
+assert.equal(run({ velocity: { out1h: 6, out24h: 6, alerts1h: 4 } }).action, 'verify');
+assert.equal(run({ velocity: { out1h: 10, out24h: 12, alerts1h: 4 } }).action, 'hold');
 
 // Structuring: one payee, slices under the limit that add up past it.
 const split = run({ transfer: { amount: 2500000 }, payee: { isNew: true }, velocity: { sumToPayee24h: 4000000, out1h: 2, out24h: 2 } });
 assert.ok(codes(split).includes('STRUCTURING_SPLIT'));
-assert.equal(split.action, 'step_up');
+assert.equal(split.action, 'verify');
+const thirdSlice = run({ transfer: { amount: 4000000 }, payee: { isNew: false }, velocity: { sumToPayee24h: 8000000, out1h: 2, out24h: 2 } });
+assert.equal(thirdSlice.action, 'hold');
+assert.ok(codes(thirdSlice).includes('STRUCTURING_CONTINUED'));
 
 // Mule patterns: pass-through of fresh funds, and a young payee collecting from many senders.
 const passThrough = run({ transfer: { amount: 9000000 }, payee: { isNew: true }, sender: { msSinceInbound: 4 * MIN, lastInboundAmount: 10000000 } });
