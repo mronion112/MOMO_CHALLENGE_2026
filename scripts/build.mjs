@@ -3,10 +3,14 @@ import { build } from 'esbuild';
 
 const assets = {};
 for (const [name, type] of Object.entries({
-  'index.html': 'text/html', 'style.css': 'text/css', 'app.js': 'text/javascript'
+  'index.html': 'text/html', 'style.css': 'text/css', 'app.js': 'text/javascript',
+  'bank.html': 'text/html'
 })) {
   assets['/' + name] = [type, await readFile('web/' + name, 'utf8')];
 }
+const bank = await build({entryPoints:['web/src/main.js'],bundle:true,format:'esm',platform:'browser',target:'es2022',write:false});
+assets['/bank.js'] = ['text/javascript', bank.outputFiles[0].text];
+assets['/bank.css'] = ['text/css', (await Promise.all(['tokens','base','components','screens'].map(name => readFile(`web/styles/${name}.css`, 'utf8')))).join('\n')];
 const entry = `
 import api from './api/worker.js';
 const assets = ${JSON.stringify(assets)};

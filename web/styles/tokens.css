@@ -1,0 +1,7 @@
+:root {
+ --cream:#f7f4ed; --paper:#fffefa; --ink:#342438; --muted:#706873;
+ --line:#ded8d9; --teal:#23665d; --teal-pale:#eaf2ed; --plum-pale:#eee7ef;
+ --danger:#9a353f; --radius:20px;
+ --serif:Cambria,'Noto Serif','Times New Roman',serif;
+ --sans:system-ui,-apple-system,'Segoe UI',sans-serif;
+}
