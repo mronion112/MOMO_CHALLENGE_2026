@@ -39,6 +39,7 @@ async function request(path, method = 'GET', body) {
     }
     throw error;
   }
+  if (writing) globalThis.dispatchEvent?.(new Event('bank-operation'));
   return data;
 }
 const post = (path, body = {}) => request(path, 'POST', body);
@@ -65,7 +66,8 @@ export const beneficiaries = {
  remove: id => request(`/beneficiaries/${idPath(id)}`,'DELETE',{})
 };
 export const notifications = {
- async list({after}={}) { return (await request('/notifications'+query({after}))).notifications; },
+ page: ({after}={}) => request('/notifications'+query({after})),
+ async list(options={}) { return (await this.page(options)).notifications; },
  markRead: ({ids,all}) => post('/notifications/read',{ids,all})
 };
 export const sandbox = {
@@ -75,7 +77,7 @@ export const sandbox = {
 export const changePassword = ({current,next}) => post('/me/password',{current,next});
 export const changePin = ({password,nextPin}) => post('/me/pin',{password,nextPin});
 export const cases = {
- list: () => request('/cases'), get: id => request(`/cases/${idPath(id)}`),
- compare: id => post(`/cases/${idPath(id)}/compare`),
- review: (id,{review,note}) => post(`/cases/${idPath(id)}/review`,{review,note})
+ list: (scope) => request('/cases'+query({scope})), get: (id,scope) => request(`/cases/${idPath(id)}`+query({scope})),
+ compare: (id,scope) => post(`/cases/${idPath(id)}/compare`+query({scope})),
+ review: (id,{review,note},scope) => post(`/cases/${idPath(id)}/review`+query({scope}),{review,note})
 };

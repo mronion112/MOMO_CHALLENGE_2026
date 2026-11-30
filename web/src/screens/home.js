@@ -1,7 +1,7 @@
 import { icon } from '../icons.js';
 import * as api from '../api.js';
 import { money, dateTime } from '../format.js';
-import { el, link, button, empty, toast } from '../components.js';
+import { el, link, button, empty, toast, restriction } from '../components.js';
 export async function home() {
   const { user, accounts } = await api.me();
   const root = el('section', 'stack');
@@ -21,6 +21,7 @@ export async function home() {
   const numberRow=el('div','account-heading');const copy=button('',async()=>{try{await navigator.clipboard.writeText(account.number);toast('Đã sao chép số tài khoản.');}catch{toast('Chưa sao chép được. Hãy chọn số tài khoản để sao chép.');}},'text');copy.setAttribute('aria-label','Sao chép số tài khoản');copy.append(icon('copy'));numberRow.append(el('p','account-number numeric',account.number),copy);card.append(el('p','hint','TÀI KHOẢN THANH TOÁN'),el('h2','',account.name),numberRow,heading,balance);
   const quick = el('div', 'quick-actions');
   for (const [label, route] of [['Chuyển tiền','transfer'], ['Nạp thử','topup'], ['Danh bạ','beneficiaries'], ['Sao kê','history']]) {const item=link(label,route);item.prepend(icon(route));quick.append(item);}
+  restriction(root,account,quick.querySelector('[href="#/transfer"]'));
   const recent = el('section', 'stack'); const title = el('div', 'section-heading');
   title.append(el('h2', '', 'Giao dịch gần đây'), link('Xem tất cả', 'history', 'text')); recent.append(title);
   const { entries } = await api.entries(account.id);

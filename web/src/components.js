@@ -58,7 +58,8 @@ export function backButton(action) {
 }
 export function recipient(payee,action,isNew=false) {
  const row=button('',action,'secondary');row.classList.add('recipient');
- const avatar=el('span','avatar',payee.displayName.split(/\s+/).slice(-2).map(x=>x[0]).join(''));
+ row.setAttribute('aria-label',`Chọn ${payee.displayName}, tài khoản ${payee.number}, ${payee.warning?'người nhận có cảnh báo':isNew?'người nhận mới':'người nhận đã lưu'}`);
+ const avatar=el('span','avatar',payee.displayName.trim().split(/\s+/).slice(0,2).map(x=>x[0]).join(''));
  const text=el('span','recipient-text');text.append(el('strong','',payee.displayName),el('span','hint numeric',payee.number));
  if(payee.warning||isNew)text.append(el('span',payee.warning?'badge risk-verify':'badge',payee.warning?'Cảnh báo':'Người nhận mới'));
  row.append(avatar,text);return row;
@@ -74,4 +75,12 @@ export function pinBoxes(root,value,onChange) {
   inputs.push(n);boxes.append(n);
  }
  group.append(boxes);root.append(group);return {setError:message=>{let error=group.querySelector('[role=alert]');if(!error){error=el('p','field-error');error.setAttribute('role','alert');group.append(error);}error.textContent=message;inputs[0].focus();}};
+}
+
+export function restriction(root, account, control) {
+ const banner=el('p','notice'); banner.setAttribute('role','status');root.prepend(banner);
+ const update=()=>{const locked=account.restrictedUntil>Date.now();banner.hidden=!locked;banner.textContent=locked?`Tạm khóa chuyển tiền đến ${new Date(account.restrictedUntil).toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit'})}`:'';if(control){control.setAttribute('aria-disabled',String(locked));if(control.tagName==='BUTTON')control.disabled=locked;}return locked;};
+ control?.addEventListener('click',event=>{if(update()){event.preventDefault();event.stopImmediatePropagation();}},true);
+ update();const timer=setInterval(()=>{if(!root.isConnected){clearInterval(timer);return;}update();},1000);
+ return update;
 }

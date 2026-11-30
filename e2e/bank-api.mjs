@@ -41,6 +41,26 @@ try {
  assert.equal((await api.me()).user.id,profile.user.id);
  const sent=await api.confirmTransfer(t.id,{pin,otp:code,features:null});assert.equal(sent.status,'completed');assert.equal(sent.risk.action,'continue');assert.equal(await ledgerCount(t.id),2);
  assert.equal((await api.me()).accounts[0].balance,19900000);
+ const contact=await api.beneficiaries.add({toNumber:relative.number,nickname:'An thân quen'});
+ assert.equal((await api.beneficiaries.list())[0].id,contact.id);
+ assert.equal((await api.beneficiaries.rename(contact.id,'An Mây')).nickname,'An Mây');
+ await assert.rejects(api.beneficiaries.add({toNumber:relative.number,nickname:'Trùng'}),e=>e.status===409);
+ await api.beneficiaries.remove(contact.id);assert.deepEqual(await api.beneficiaries.list(),[]);
+ const notices=await api.notifications.page();assert.ok(notices.unread>0);assert.ok(notices.notifications.some(n=>n.transferId===t.id));
+ const read=await api.notifications.markRead({ids:[notices.notifications[0].id]});assert.equal(read.unread,notices.unread-1);
+ assert.equal((await api.notifications.markRead({all:true})).unread,0);assert.equal((await api.me()).unread,0);
+ const caseRows=(await api.cases.list()).cases;assert.ok(caseRows.some(c=>c.id===t.id));
+ const caseDetail=await api.cases.get(t.id);assert.ok(caseDetail.timeline.length);assert.equal(caseDetail.risk.action,'continue');
+ const comparison=await api.cases.compare(t.id);for(const key of ['baseline','combined','phase'])assert.ok(comparison[key].action);
+ await api.cases.review(t.id,{review:'follow_up',note:'Gọi xác minh độc lập'});
+ const reviewed=await api.cases.get(t.id);assert.equal(reviewed.review,'follow_up');assert.equal(reviewed.reviewNote,'Gọi xác minh độc lập');assert.ok(reviewed.timeline.some(e=>e.kind==='case.reviewed'));
+ await assert.rejects(api.cases.list('all'),e=>e.status===403);
+ env.ANALYST_USERS=registered.user.username;
+ assert.ok((await api.cases.list('all')).cases.some(c=>c.id===t.id));
+ assert.match((await api.cases.get(t.id,'all')).from.number,/^\*{8}\d{4}$/);
+ assert.ok((await api.cases.compare(t.id,'all')).combined);
+ await api.cases.review(t.id,{review:'checked',note:'Đã đối chiếu'},'all');
+ env.ANALYST_USERS='';
  tick();const v=await draft(account,flagged.number), vc=await otp(v);tick();
  const verify=await api.confirmTransfer(v.id,{pin,otp:vc,features:null});assert.equal(verify.risk.action,'verify');
  const held=await api.respondTransfer(v.id,{choice:'hold',answer:'yes'});assert.equal(held.status,'held');assert.equal(await ledgerCount(v.id),0);assert.equal((await api.getTransfer(v.id)).senderAnswer,'yes');
@@ -68,7 +88,7 @@ try {
  await assert.rejects(api.requestOtp(t.id),e=>e.status===404);
  for(let i=0;i<30;i++)await api.lookup(relative.number);
  await assert.rejects(api.lookup(relative.number),e=>e.status===429&&api.errorMessage(e)==='Thao tác quá nhanh');
- await assert.rejects(api.beneficiaries.list(),e=>e.status===404);await assert.rejects(api.notifications.list(),e=>e.status===404);await assert.rejects(api.cases.list(),e=>e.status===404);
+ assert.deepEqual(await api.beneficiaries.list(),[]);assert.ok(Array.isArray(await api.notifications.list()));assert.ok(Array.isArray((await api.cases.list()).cases));
  await api.logout();await assert.rejects(api.me(),e=>e.status===401);assert.equal(jar.has('nhip_an_session'),false);
- console.log('PASS API thật: auth/me/lookup/OTP, 5 risk actions, verify yes → held, ledger/topup, retry network/503, PIN lock/429/logout; endpoint chưa triển khai trả 404.');
+ console.log('PASS API thật: auth/me/lookup/OTP, 5 risk actions, verify yes → held, ledger/topup, retry network/503, PIN lock/429/logout; beneficiaries CRUD, notifications/read, cases/timeline/compare/review/scope.');
 } finally {globalThis.fetch=originalFetch;Date.now=originalNow;db.close();api.clearSession();}

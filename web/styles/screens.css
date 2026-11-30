@@ -104,3 +104,11 @@ progress { width:100%; height:12px; accent-color:currentColor; }
 
 .desktop-analyst { display:none; }
 @media(min-width:900px) { .desktop-analyst { display:inline-flex; } }
+
+/* Giữ cột người dùng gọn trên màn rộng và nội dung dài trong cột. */
+@media(min-width:900px) {
+ body:not(.analyst-view) main, body:not(.analyst-view) .site-header { max-width:480px; }
+ .analyst-layout > * { min-width:0; }
+}
+.recipient-text { overflow-wrap:anywhere; }
+[aria-disabled="true"] { opacity:.65; cursor:not-allowed; }
