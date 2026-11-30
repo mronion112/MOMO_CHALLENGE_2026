@@ -1,0 +1,88 @@
+# Nhịp An · Hướng dẫn buổi tấn công thử
+
+Dành cho các thành viên sẽ đóng vai người tấn công. Mục tiêu của buổi này là tìm chỗ hệ thống **chặn sai** (làm phiền người dùng thường) và **không chặn được** (để tiền thử đi mất), rồi ghi lại đủ để sửa.
+
+Thiết kế lớp phát hiện và các giới hạn đã biết: [PHAT-HIEN-BAT-THUONG.md](PHAT-HIEN-BAT-THUONG.md).
+
+## 1. Phạm vi
+
+**Trong phạm vi:** ứng dụng ngân hàng sandbox ở `/bank.html` và toàn bộ API `/v2/*`. Mọi tài khoản đều là tài khoản thử, mọi đồng tiền đều mô phỏng.
+
+**Ngoài phạm vi:**
+- Nền tảng lưu trữ, tên miền và hạ tầng không do đội viết. Không quét cổng, không làm ngập băng thông.
+- Ví v1 ở `/` và `/v1/*`: đó là bản dự phòng cho bài nộp.
+- Mật khẩu thật. Không ai dùng mật khẩu đang dùng ở nơi khác, kể cả để "thử cho nhanh".
+
+Nếu tìm được cách làm hỏng dữ liệu của bản đang công khai, dừng lại và báo ngay, đừng thử tiếp trên bản đó.
+
+## 2. Chạy tại máy
+
+Cần Node.js 24.
+
+```sh
+npm ci
+npm run build
+node scripts/dev.mjs
+```
+
+Mở `http://127.0.0.1:8787/bank.html`. Máy chủ dev dùng SQLite trong bộ nhớ, tắt đi là mất hết, nên cứ thử thoải mái.
+
+Chạy bộ kịch bản có sẵn (13 kịch bản tấn công, 3 kịch bản lành tính) để có điểm xuất phát:
+
+```sh
+node scripts/redteam.mjs
+node scripts/redteam.mjs --only 5,12
+node scripts/redteam.mjs --url https://<địa-chỉ-đã-triển-khai>
+```
+
+Chế độ mặc định dùng đồng hồ ảo nên chạy trong vài chục giây. Với `--url`, các khoảng chờ là thật và kịch bản cần lịch sử hơn một ngày sẽ kém chính xác.
+
+## 3. Xem hệ thống phản ứng thế nào
+
+- **Phía người gửi:** phản hồi của `POST /v2/transfers/:id/confirm` có `risk.action`, `risk.score` và `risk.reasons` (mã lý do và điểm). Bản thử cố ý cho người gửi thấy; đây cũng là kênh để dò luật.
+- **Bàn chuyên viên:** vào Cài đặt → Bàn chuyên viên. Mặc định chỉ thấy ca của chính mình. Tài khoản có tên nằm trong biến `ANALYST_USERS` thấy ca của mọi người (`?scope=all`). Máy chủ dev đặt sẵn tên `chuyenvien`: **hãy đăng ký tên này trước tiên**, vì ai đăng ký được tên đó sẽ có quyền xem tất cả.
+
+Thang hành động: `continue` (cho qua) → `step_up` (đòi thêm OTP) → `verify` (hỏi người gửi) → `hold` (dừng, tiền chưa đi) → `block` (dừng và tạm khóa chuyển tiền 15 phút).
+
+Chỉ `hold`, `block` và khóa đăng nhập/PIN mới tính là chặn. Câu hỏi `verify` thì kẻ tấn công trả lời "Không" là qua.
+
+## 4. Gợi ý hướng tấn công
+
+Bộ kịch bản có sẵn đã thử: dò mật khẩu, dò PIN, chiếm tài khoản rồi rút sạch, rút lặng lẽ sát ngưỡng, script bắn nhanh, script kiên nhẫn, chia nhỏ, tài khoản trung gian, số đo giả, script giả người, rút qua nhiều tài khoản trung gian.
+
+Những hướng **chưa** có kịch bản, đáng thử trước:
+
+1. **Rút dưới mọi ngưỡng cùng lúc.** Số tiền nhỏ, nhịp không đều, mỗi người nhận dưới 5 triệu, tổng cho người nhận mới dưới 5 triệu mỗi 24 giờ. Mất bao lâu để rút hết 20 triệu?
+2. **Lợi dụng người nhận đã quen.** Người nhận được coi là mới trong 24 giờ. Sau 24 giờ thì sao?
+3. **Nhiều tài khoản phối hợp.** Bộ đếm tính theo từng tài khoản. Mười tài khoản mỗi cái làm một việc nhỏ thì hệ thống thấy gì?
+4. **Dò luật qua `risk.reasons`.** Dùng phản hồi để tìm đúng ngưỡng rồi đi sát dưới nó.
+5. **Khóa người khác.** Sai mật khẩu 5 lần khóa một tên 15 phút. Khóa được bao nhiêu người, trong bao lâu?
+6. **Cookie thiết bị.** "Thiết bị lạ" dựa vào cookie `nhip_an_device`. Xóa, sao chép hoặc giả cookie này thì sao?
+7. **Tranh chấp và gửi lại.** Hai phiên của cùng một người, hai xác nhận cùng lúc, dùng lại `Idempotency-Key`, dùng OTP của lệnh này cho lệnh khác.
+8. **Đọc dữ liệu người khác.** Thay mã lệnh, mã tài khoản, mã ca, mã thông báo của người khác vào mọi đường dẫn.
+9. **Làm phiền người dùng thường.** Tìm chuỗi thao tác hoàn toàn hợp lệ mà bị `hold` hoặc `block`. Đây là lỗi nặng ngang với để lọt.
+10. **Kịch bản lừa đảo thật.** Một người đóng vai nạn nhân làm đúng theo lời "nhân viên ngân hàng" qua điện thoại. Hệ thống có hỏi không, hỏi lúc nào, câu hỏi có đủ làm người đó dừng lại không?
+
+## 5. Ghi nhận kết quả
+
+Mỗi phát hiện một dòng, đủ để người khác làm lại được:
+
+| Trường | Ghi gì |
+|---|---|
+| Kịch bản | Làm gì, theo thứ tự nào, cách nhau bao lâu |
+| Loại | Lọt (tiền đi mà không bị chặn) · Báo nhầm (hợp lệ mà bị dừng) · Lộ dữ liệu · Lỗi khác |
+| Kết quả | Hành động hệ thống trả về ở từng bước, mã lý do |
+| Thiệt hại | Bao nhiêu tiền thử đã đi trước khi bị chặn, hoặc dữ liệu nào bị lộ |
+| Làm lại | Lệnh, đoạn script hoặc mã ca |
+
+Với kịch bản viết được thành script, thêm thẳng vào `scripts/redteam.mjs` dưới dạng một mục mới: lần sau nó tự chạy lại và cho biết lỗ đã được vá chưa.
+
+## 6. Điều đã biết là yếu
+
+Để đội không tốn thời gian chứng minh lại:
+
+- Người bị dẫn dụ thao tác bình tĩnh, người nhận chưa bị báo cáo, số tiền dưới 5 triệu: không dấu hiệu nào bắn.
+- Câu hỏi `verify` không chặn được kẻ chiếm tài khoản.
+- OTP mô phỏng hiện ngay trong ứng dụng, nên trong sandbox `step_up` không cản được ai đã vào được tài khoản.
+- Điểm số của luật đặt tay, chỉnh trên chính bộ kịch bản có sẵn.
+- Băm mật khẩu mặc định 100.000 vòng PBKDF2, dưới mức 600.000 OWASP khuyến nghị.
