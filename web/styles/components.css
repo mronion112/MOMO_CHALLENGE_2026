@@ -19,7 +19,7 @@
 .bottom-nav a { min-height:64px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; text-align:center; text-decoration:none; color:var(--muted); font-size:12px; line-height:1.3; padding:4px 2px; border-radius:10px; }
 .bottom-nav a[aria-current=page] { background:var(--plum-pale); color:var(--ink); font-weight:700; }
 .nav-symbol { font-size:22px; line-height:1; }
-.toast { position:fixed; bottom:108px; left:50%; transform:translateX(-50%); width:calc(100% - 32px); max-width:440px; background:var(--ink); color:var(--paper); padding:14px 18px; border-radius:12px; z-index:5; pointer-events:none; }
+.toast { position:static; flex-shrink:0; order:2; width:100%; margin:0 auto; max-width:480px; background:var(--ink); color:var(--paper); padding:14px 18px; border-radius:12px; pointer-events:none; }
 .toast:empty { display:none; }
 .empty-state,.loading { text-align:center; padding:32px 16px; }
 .loading::before { content:''; display:block; width:28px; height:28px; margin:0 auto 16px; border:3px solid var(--line); border-top-color:var(--teal); border-radius:50%; animation:spin 1s linear infinite; }

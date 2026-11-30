@@ -6,7 +6,7 @@ const labels={continue:'Hoàn tất',step_up:'Cần thêm bước',verify:'Hỏi
 const metrics={reviewVisibleMs:'Thời gian xem lại (ms)',editReturns:'Số lần quay lại sửa',hiddenCount:'Số lần ẩn trang',hiddenMs:'Thời gian ẩn trang (ms)'};
 export async function analyst(){
  const root=page('Bàn chuyên viên');root.prepend(link('Về Cài đặt','settings','text'));
- root.append(el('p','notice','Ca mẫu của phiên hiện tại. Điểm là bảng điểm chuyên gia, không phải xác suất gian lận. Đánh giá chỉ ghi nhận xét, không chuyển hoặc hoàn tiền.'));
+ root.append(el('p','notice','Ca của phiên hiện tại · đánh giá chỉ ghi nhận xét, không chuyển tiền.'));
  const layout=el('div','analyst-layout'),queue=el('section','stack'),detail=el('section','stack case-detail');layout.append(queue,detail);root.append(layout);
  const label=el('label','','Lọc theo hành động');label.htmlFor='case-filter';const filter=el('select');filter.id='case-filter';
  for(const [value,text]of [['','Tất cả hành động'],...Object.entries(labels)]){const option=el('option','',text);option.value=value;filter.append(option);}

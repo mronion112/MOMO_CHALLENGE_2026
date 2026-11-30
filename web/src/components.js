@@ -40,7 +40,7 @@ export function steps(labels, current) {
   return list;
 }
 export function loading() {
-  const node=el('div','loading stack');node.setAttribute('role','status');node.append(el('p','','Đang tải dữ liệu mẫu…'));for(let i=0;i<3;i++)node.append(el('div','skeleton'));return node;
+  const node=el('div','loading stack');node.setAttribute('role','status');node.append(el('p','','Đang tải…'));for(let i=0;i<3;i++)node.append(el('div','skeleton'));return node;
 }
 export function empty(title, detail) {
   const node = el('section', 'card empty-state stack'); node.append(el('h2', '', title), el('p', 'muted', detail)); return node;
@@ -48,10 +48,10 @@ export function empty(title, detail) {
 let toastTimer;
 export function toast(message) {
   clearTimeout(toastTimer);
-  document.getElementById('toast').textContent = message; document.body.classList.add('has-toast');
-  toastTimer = setTimeout(() => { document.getElementById('toast').textContent = ''; document.body.classList.remove('has-toast'); }, 4500);
+  const node=document.getElementById('toast');
+  node.hidden=false; node.textContent = message; document.body.classList.add('has-toast');
+  toastTimer = setTimeout(() => { node.textContent = ''; node.hidden=true; document.body.classList.remove('has-toast'); }, 4000);
 }
-export const sampleNote = () => el('p', 'notice', 'Dữ liệu mẫu · danh tính, phiên, số dư và giao dịch đều mô phỏng trên trình duyệt. Không chuyển tiền thật.');
 
 export function backButton(action) {
  const node=button('',action,'text');node.classList.add('icon-button');node.setAttribute('aria-label','Quay lại');node.append(icon('back'));return node;

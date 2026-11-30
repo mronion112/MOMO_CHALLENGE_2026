@@ -25,7 +25,15 @@ const navLinks = navigation.map(([route, label, symbol]) => {
   const glyph = icon(route);
   anchor.append(glyph, el('span', '', label)); nav.append(anchor); return [route, anchor];
 });
-let generation = 0;
+let generation = 0, started = false, hadSession = false, sessionExpired = false;
+sessionStorage.removeItem('nhip-an-bank-mock');
+window.addEventListener('bank-logged-out', () => { hadSession=false; sessionExpired=false; telemetry.reset(); });
+window.addEventListener('bank-session-expired', () => {
+  if (!hadSession) return;
+  hadSession = false; sessionExpired = true; ++generation;
+  telemetry.reset(); nav.hidden = true; analystLink.hidden = true;
+  main.replaceChildren(); location.replace('#/welcome');
+});
 async function render(route) {
   const current = ++generation; document.body.classList.toggle('analyst-view',route==='analyst');
   telemetry.setPhase(null);
@@ -37,6 +45,10 @@ async function render(route) {
   }
   if (current !== generation) return;
   nav.hidden = !session; analystLink.hidden = !session;
+  hadSession = !!session;
+  if(session) sessionExpired=false;
+  if (!started) { started = true; if(session && route !== 'home') { location.replace('#/home'); return; } }
+  if(session && ['welcome','login','register'].includes(route)) { location.replace('#/home'); return; }
   if (!session && !['welcome','login','register'].includes(route)) {
     location.replace('#/welcome'); return;
   }
@@ -47,11 +59,12 @@ async function render(route) {
   try {
     const screen = await (screens[route] ? screens[route]() : comingSoon(titles[route]));
     if (generation !== current) return;
+    if(route === 'welcome' && sessionExpired) screen.prepend(el('p','notice','Phiên đã hết hạn'));
     main.replaceChildren(screen); main.scrollTop=0;
     document.title = `${screen.querySelector('h1')?.textContent || 'Nhịp An'} · Nhịp An Sandbox`;
-  } catch {
+  } catch (error) {
     if (generation !== current) return;
-    const failure = empty('Chưa tải được', 'Vui lòng thử lại để xem dữ liệu mẫu.');
+    const failure = empty(error.status === 404 ? 'Chưa khả dụng' : 'Chưa tải được', error.status === 404 ? 'Máy chủ chưa triển khai tính năng này.' : api.errorMessage(error));
     failure.append(button('Thử lại', () => render(route))); main.replaceChildren(failure);
   } finally {
     if (generation === current) { main.removeAttribute('aria-busy'); main.focus({ preventScroll: true }); window.scrollTo(0, 0); }

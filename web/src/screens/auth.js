@@ -1,20 +1,20 @@
 import * as api from '../api.js';
-import { el, field, button, link, sampleNote, toast, backButton } from '../components.js';
+import { el, field, button, link, toast, backButton } from '../components.js';
 import { navigate } from '../router.js';
 export function authForm(registering) {
   const root = el('section', 'stack');
-  root.append(backButton(()=>navigate('welcome')), el('h1', '', registering ? 'Tạo tài khoản' : 'Đăng nhập'), sampleNote(),
+  root.append(backButton(()=>navigate('welcome')), el('h1', '', registering ? 'Tạo tài khoản' : 'Đăng nhập'),
     el('p', '', 'Không dùng mật khẩu bạn đang dùng ở nơi khác.'));
   const form = el('form', 'stack'); form.noValidate = true;
   const fields = {
     username: field({ name: 'username', label: 'Tên đăng nhập', autocomplete: 'username', hint: '3–20 ký tự: a–z, 0–9 hoặc dấu gạch dưới.' }),
     ...(registering ? { displayName: field({ name: 'displayName', label: 'Tên hiển thị', hint: 'Tên hư cấu, 2–40 ký tự chữ và dấu cách.' }) } : {}),
-    password: field({ name: 'password', label: 'Mật khẩu', type: 'password', autocomplete: registering ? 'new-password' : 'current-password', hint: registering ? 'Ít nhất 10 ký tự, khác tên đăng nhập.' : 'Bản mẫu không kiểm tra mật khẩu tài khoản thật.' }),
+    password: field({ name: 'password', label: 'Mật khẩu', type: 'password', autocomplete: registering ? 'new-password' : 'current-password', hint: registering ? 'Ít nhất 10 ký tự, khác tên đăng nhập.' : 'Nhập mật khẩu tài khoản Nhịp An.' }),
     ...(registering ? { pin: field({ name: 'pin', label: 'PIN 6 số', type: 'password', pin: true, autocomplete: 'new-password', hint: 'Nhập đúng 6 chữ số. Không dùng PIN thật.' }) } : {})
   };
   for (const item of Object.values(fields)) form.append(item.node);
   const feedback = el('p', 'field-error'); feedback.setAttribute('role', 'alert');
-  const submit = button(registering ? 'Xem thử đăng ký' : 'Xem thử đăng nhập'); submit.type = 'submit';
+  const submit = button(registering ? 'Đăng ký' : 'Đăng nhập'); submit.type = 'submit';
   form.append(feedback, submit, link(registering ? 'Đã có tài khoản? Đăng nhập' : 'Chưa có tài khoản? Tạo tài khoản', registering ? 'login' : 'register', 'text'));
   form.addEventListener('submit', async event => {
     event.preventDefault(); if (submit.disabled) return;
@@ -33,11 +33,9 @@ export function authForm(registering) {
     try {
       await (registering ? api.register(values) : api.login(values));
       form.reset();
-      if (root.isConnected) { navigate('home'); toast('Đã mở phiên mô phỏng trên trình duyệt.'); }
+      if (root.isConnected) { navigate('home'); toast('Đăng nhập thành công.'); }
     } catch (error) {
-      feedback.textContent = error.status === 423
-        ? `Tạm khóa. Thử lại sau ${Math.max(1, Math.ceil((error.retryAfter || 900) / 60))} phút.`
-        : error.message || 'Chưa xử lý được. Vui lòng thử lại.';
+      feedback.textContent = api.errorMessage(error);
     } finally { submit.disabled = false; form.removeAttribute('aria-busy'); }
   });
   root.append(form); return root;

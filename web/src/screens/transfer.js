@@ -6,20 +6,31 @@ import {steps,backButton,recipient,pinBoxes} from '../components.js';
 import {money,dateTime} from '../format.js';
 export async function transfer(){
  const root=page('Chuyển tiền'),account=(await api.me()).accounts[0];
- const contacts=await api.beneficiaries.list(),directory=await api.sandbox.directory();
+ let contacts=[], contactsUnavailable=false;
+ try { contacts=await api.beneficiaries.list(); } catch(error) { if(error.status!==404) throw error; contactsUnavailable=true; }
+ const directory=await api.sandbox.directory();
+ let confirmation=null;
  let stage=0,payee=null,number='',amount='',note='',pin='',otp='',draft=null,outcome=null,busy=false,uncertain=false;
  const body=el('div','stack');root.append(body);telemetry.reset();
  const recoveryId=sessionStorage.getItem('bank-last-transfer');
- if(recoveryId){const recovery=el('section','notice stack');recovery.append(el('p','','Có lệnh từ lượt trước. Kiểm tra trạng thái trước khi tạo lệnh mới.'));action(recovery,'Kiểm tra giao dịch trước',()=>run(async()=>{outcome=await api.getTransfer(recoveryId);draft=outcome;number=outcome.payee.number;payee=outcome.payee;amount=String(outcome.amount);note=outcome.note;recovery.remove();await routeResult();}),'secondary');root.insertBefore(recovery,body);}
+ if(recoveryId){const recovery=el('section','notice stack');recovery.append(el('p','','Có lệnh từ lượt trước. Kiểm tra trạng thái trước khi tạo lệnh mới.'));action(recovery,'Kiểm tra giao dịch trước',()=>run(async()=>{outcome=await api.getTransfer(recoveryId);draft=outcome;number=outcome.to.number;payee=outcome.to;draft={...outcome,requirements:{pin:true,otp:outcome.otpRequired}};amount=String(outcome.amount);note=outcome.note;recovery.remove();await routeResult();}),'secondary');root.insertBefore(recovery,body);}
  function go(next){if(stage===2&&next<2)telemetry.editReturn();stage=next;draw();}
- async function run(fn){if(busy||uncertain)return;busy=true;telemetry.setBusy(true);try{await fn();}catch(e){const alert=body.querySelector('[role=alert]')||message(body);alert.textContent=e.message||'Mất kết nối. Chưa xác định kết quả.';if(draft&&(!e.status||e.status>=500)){uncertain=true;telemetry.setBusy(true);action(body,'Kiểm tra lại trạng thái',async()=>{outcome=await api.getTransfer(draft.id);uncertain=false;telemetry.setBusy(false);await routeResult();});}}finally{busy=false;telemetry.setBusy(uncertain);}}
+ async function run(fn){if(busy||uncertain)return;busy=true;telemetry.setBusy(true);try{await fn();}catch(e){const alert=body.querySelector('[role=alert]')||message(body);alert.textContent=api.errorMessage(e);if(draft&&(!e.status||e.status>=500)){uncertain=true;telemetry.setBusy(true);action(body,'Thử lại cùng thao tác',async()=>{uncertain=false;await run(fn);});}}finally{busy=false;telemetry.setBusy(uncertain);}}
  async function routeResult(){
+  const fresh=await api.me(); Object.assign(account,fresh.accounts[0]);
+  if(outcome.balance == null) outcome.balance=account.balance;
+  if(['completed','held','cancelled'].includes(outcome.status)) sessionStorage.removeItem('bank-last-transfer');
   if(outcome.risk?.action==='step_up'&&outcome.status==='draft'){draft=outcome;await api.requestOtp(draft.id);stage=4;}
-  else if(outcome.status==='draft'){draft=outcome;stage=3;}
+  else if(outcome.status==='draft'){draft={...draft,...outcome};stage=3;}
   else stage=5;
   draw();
  }
- async function confirm(){outcome=await api.confirmTransfer(draft.id,{pin,otp:otp||undefined,features:telemetry.features()});await routeResult();}
+ async function confirm(){
+  confirmation ||= {pin,otp:otp||undefined,features:telemetry.features()};
+  try { outcome=await api.confirmTransfer(draft.id,confirmation); confirmation=null; }
+  catch(error) { if(error.status && error.status<500) confirmation=null; throw error; }
+  await routeResult();
+ }
  function draw(){
   if(!root.isConnected&&stage!==0)return;
   body.replaceChildren();telemetry.setAuxiliary(false);telemetry.setPhase(stage===1?'amount':stage===2?'review':null);
@@ -27,6 +38,7 @@ export async function transfer(){
   if(stage<5)body.prepend(backButton(()=>{if(busy||uncertain)return;if(stage===0)location.hash='/home';else go(stage-1);}));
   if(stage===0){
    body.append(el('h2','','Chọn người nhận'));
+   if(contactsUnavailable) body.append(el('p','hint','Danh bạ chưa khả dụng trên máy chủ.'));
    for(const [title,list] of [['Danh bạ đã lưu',contacts],['Tài khoản mẫu',directory]]){body.append(el('h3','',title));for(const p of list)body.append(recipient(p,()=>run(async()=>{number=p.number;payee=await api.lookup(number);draw();}),!contacts.some(c=>c.number===p.number)));}
    const f=input(body,'toNumber','Số tài khoản','text',number);f.input.inputMode='numeric';f.input.addEventListener('input',()=>{number=f.input.value;payee=null;draft=null;const old=body.querySelector('#payee');old?.remove();});
    action(body,'Tra tên',()=>run(async()=>{payee=await api.lookup(number);draw();}));
@@ -39,10 +51,9 @@ export async function transfer(){
    action(body,'Xem lại',()=>run(async()=>{if(!Number.isSafeInteger(Number(amount))||Number(amount)<=0){a.setError('Nhập số tiền nguyên dương.');return;}draft=await api.createTransfer({fromAccountId:account.id,toNumber:number,amount:Number(amount),note});sessionStorage.setItem('bank-last-transfer',draft.id);go(2);}));
   }else if(stage===2){
    const receipt=el('section','card receipt stack');receipt.append(el('p','eyebrow','BIÊN NHẬN CHUYỂN TIỀN'),el('h2','','Xem lại giao dịch'),el('p','balance numeric',money(Number(amount))));for(const [label,value]of [['Người nhận',payee.displayName],['Số tài khoản',number],['Từ tài khoản',account.name],['Phí','0 ₫'],['Lời nhắn',note||'Không có lời nhắn']]){const row=el('div','receipt-row');row.append(el('span','muted',label),el('strong','',value));receipt.append(row);}body.append(receipt);
-   action(body,'Tra hóa đơn mẫu',()=>{telemetry.setAuxiliary(true);const box=el('section','card stack');box.append(el('h2','','Tra hóa đơn mẫu'),el('p','','Hóa đơn hư cấu: học phí tháng 12, 650.000 ₫. Hãy đối chiếu người nhận và số tiền.'),button('Trở lại xem lại',()=>{box.remove();telemetry.setAuxiliary(false);}));body.append(box);},'secondary');
    action(body,'Nhập PIN',()=>go(3));
   }else if(stage===3){
-   body.append(el('h2','','Xác nhận bằng PIN'),el('p','hint','PIN khách mẫu: 123456. PIN đăng ký dùng giá trị bạn đã nhập trong lượt này.'));
+   body.append(el('h2','','Xác nhận bằng PIN'),el('p','hint',api.demoPin ? `PIN dùng thử: ${api.demoPin}` : 'Nhập PIN đã tạo cho tài khoản.'));
    const p=pinBoxes(body,pin,value=>{pin=value;});
    action(body,'Xác nhận PIN',()=>run(async()=>{if(!/^\d{6}$/.test(pin)){p.setError('PIN cần đúng 6 chữ số.');return;}if(draft.requirements.otp){await api.requestOtp(draft.id);go(4);}else await confirm();}));
   }else if(stage===4){
@@ -61,7 +72,7 @@ export async function transfer(){
   else if(t.risk?.action==='block'){body.append(el('h2','','Tạm khóa chuyển tiền'),el('p','',`Có dấu hiệu cần bảo vệ tài khoản. Có thể thử lại sau ${dateTime(t.restrictedUntil)}.`));}
   else if(t.status==='verify'){
    body.append(el('h2','','Dừng một nhịp để xác minh'),el('p','notice','Người nhận có dấu hiệu cần kiểm tra; bạn nên xác minh độc lập trước khi chuyển.'),el('p','','Có ai tự xưng là công an, ngân hàng hoặc người quen, yêu cầu bạn chuyển gấp hay giữ bí mật không?'));
-   const respond=async(choice,answer)=>{outcome=await api.respondTransfer(t.id,{choice,answer});draw();};
+   const respond=async(choice,answer)=>{outcome=await api.respondTransfer(t.id,{choice,answer});await routeResult();};
    action(body,'Dừng lại',()=>run(()=>respond('hold',undefined)));
    action(body,'Có',()=>run(()=>respond('hold','yes')),'secondary');action(body,'Chưa chắc',()=>run(()=>respond('hold','unsure')),'secondary');
    action(body,'Không',()=>{if(body.querySelector('#self-confirm'))return;const wrap=el('div','stack');const label=el('label','check-row','Tôi đã tự kiểm tra người nhận qua kênh chính thức và muốn tiếp tục.');const check=el('input');check.type='checkbox';check.id='self-confirm';label.prepend(check);wrap.append(label);const next=action(wrap,'Tôi xác nhận tiếp tục',()=>run(()=>respond('verified','no')),'secondary');next.disabled=true;check.addEventListener('change',()=>{next.disabled=!check.checked;});body.append(wrap);},'secondary');
