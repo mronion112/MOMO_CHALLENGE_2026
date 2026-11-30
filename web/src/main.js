@@ -49,7 +49,7 @@ async function render(route) {
   if(session) updateUnread(session.unread);
   if(session) sessionExpired=false;
   if (!started) { started = true; if(session && route !== 'home') { location.replace('#/home'); return; } }
-  if(session && ['welcome','login','register'].includes(route)) { location.replace('#/home'); return; }
+  if(session && ['welcome','login','register'].includes(route) && !(route==='register' && session.user.kind==='guest')) { location.replace('#/home'); return; }
   if (!session && !['welcome','login','register'].includes(route)) {
     location.replace('#/welcome'); return;
   }
@@ -68,7 +68,7 @@ async function render(route) {
     const failure = empty(error.status === 404 ? 'Chưa khả dụng' : 'Chưa tải được', error.status === 404 ? 'Máy chủ chưa triển khai tính năng này.' : api.errorMessage(error));
     failure.append(button('Thử lại', () => render(route))); main.replaceChildren(failure);
   } finally {
-    if (generation === current) { main.removeAttribute('aria-busy'); main.focus({ preventScroll: true }); window.scrollTo(0, 0); }
+    if (generation === current) { main.removeAttribute('aria-busy'); const heading=main.querySelector('h1,h2')||main;heading.tabIndex=-1;heading.focus({preventScroll:true}); window.scrollTo(0, 0); }
   }
 }
 startRouter(render);

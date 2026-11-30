@@ -1,5 +1,5 @@
 import * as api from '../api.js';
-import { el, field, button, link, toast, backButton } from '../components.js';
+import { el, field, button, link, toast, backButton, formError } from '../components.js';
 import { navigate } from '../router.js';
 export function authForm(registering) {
   const root = el('section', 'stack');
@@ -35,7 +35,7 @@ export function authForm(registering) {
       form.reset();
       if (root.isConnected) { navigate('home'); toast('Đăng nhập thành công.'); }
     } catch (error) {
-      feedback.textContent = api.errorMessage(error);
+      formError(form,feedback,api.errorMessage(error));
     } finally { submit.disabled = false; form.removeAttribute('aria-busy'); }
   });
   root.append(form); return root;

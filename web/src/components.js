@@ -30,6 +30,15 @@ export function field({ name, label, type = 'text', hint = '', autocomplete = 'o
   node.append(title, input, help, error);
   return { node, input, setError };
 }
+let errorSequence=0;
+export function formError(root,node,text){
+ node.id ||= `form-error-${++errorSequence}`;node.textContent=text;
+ for(const control of root.querySelectorAll('input,select,textarea')){
+  const described=new Set((control.getAttribute('aria-describedby')||'').split(/\s+/).filter(Boolean));described.add(node.id);
+  control.setAttribute('aria-describedby',[...described].join(' '));control.setAttribute('aria-invalid','true');
+  control.addEventListener('input',()=>{control.setAttribute('aria-invalid','false');},{once:true});
+ }
+}
 export function steps(labels, current) {
   const list = el('ol', 'steps'); list.setAttribute('aria-label', 'Tiến trình');
   labels.forEach((label, index) => {
@@ -50,7 +59,7 @@ export function toast(message) {
   clearTimeout(toastTimer);
   const node=document.getElementById('toast');
   node.hidden=false; node.textContent = message; document.body.classList.add('has-toast');
-  toastTimer = setTimeout(() => { node.textContent = ''; node.hidden=true; document.body.classList.remove('has-toast'); }, 4000);
+  toastTimer = setTimeout(() => { node.textContent = ''; document.body.classList.remove('has-toast'); }, 4000);
 }
 
 export function backButton(action) {
@@ -66,15 +75,16 @@ export function recipient(payee,action,isNew=false) {
 }
 export function pinBoxes(root,value,onChange) {
  const group=el('fieldset','pin-group');group.append(el('legend','','PIN 6 số'));const boxes=el('div','pin-boxes');const inputs=[];
- const update=()=>onChange(inputs.map(n=>n.value).join(''));
+ const error=el('p','field-error');error.id='transfer-pin-error';error.setAttribute('role','alert');
+ const update=()=>{error.textContent='';inputs.forEach(n=>n.setAttribute('aria-invalid','false'));onChange(inputs.map(n=>n.value).join(''));};
  for(let i=0;i<6;i++){
-  const n=el('input');Object.assign(n,{type:'password',inputMode:'numeric',maxLength:1,autocomplete:'off',value:value[i]||''});n.setAttribute('aria-label',`Chữ số PIN ${i+1}`);
+  const n=el('input');Object.assign(n,{type:'password',inputMode:'numeric',maxLength:1,autocomplete:'off',value:value[i]||''});n.setAttribute('aria-label',`Chữ số PIN ${i+1}`);n.setAttribute('aria-describedby',error.id);
   n.addEventListener('input',()=>{n.value=n.value.replace(/\D/g,'').slice(-1);update();if(n.value)inputs[i+1]?.focus();});
   n.addEventListener('keydown',e=>{if(e.key==='Backspace'&&!n.value)inputs[i-1]?.focus();if(e.key==='ArrowLeft')inputs[i-1]?.focus();if(e.key==='ArrowRight')inputs[i+1]?.focus();});
   n.addEventListener('paste',e=>{e.preventDefault();const digits=e.clipboardData.getData('text').replace(/\D/g,'').slice(0,6-i);[...digits].forEach((d,k)=>inputs[i+k].value=d);update();inputs[Math.min(5,i+digits.length)]?.focus();});
   inputs.push(n);boxes.append(n);
  }
- group.append(boxes);root.append(group);return {setError:message=>{let error=group.querySelector('[role=alert]');if(!error){error=el('p','field-error');error.setAttribute('role','alert');group.append(error);}error.textContent=message;inputs[0].focus();}};
+ group.append(boxes,error);root.append(group);return {setError:message=>{error.textContent=message;inputs.forEach(n=>n.setAttribute('aria-invalid',String(!!message)));inputs[0].focus();}};
 }
 
 export function restriction(root, account, control) {

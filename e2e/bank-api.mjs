@@ -2,6 +2,9 @@ import assert from 'node:assert/strict';
 import handler from '../api/v2/router.js';
 import {localDb} from '../scripts/local-db.mjs';
 import * as api from '../web/src/api.js';
+import {notificationBody} from '../web/src/format.js';
+assert.equal(notificationBody('Đã cộng 20000000 đồng. Số dư: 20123456 đồng.'),'Đã cộng 20.000.000 đồng. Số dư: 20.123.456 đồng.');
+assert.equal(notificationBody('999 đồng; 20.000.000 đồng; mã 12345'),'999 đồng; 20.000.000 đồng; mã 12345');
 
 const db=localDb(), env={DB:db,BANK_SECRET:crypto.randomUUID()+crypto.randomUUID()};
 const originalFetch=globalThis.fetch, originalNow=Date.now, jar=new Map(), requests=[];
@@ -63,9 +66,11 @@ try {
  env.ANALYST_USERS='';
  tick();const v=await draft(account,flagged.number), vc=await otp(v);tick();
  const verify=await api.confirmTransfer(v.id,{pin,otp:vc,features:null});assert.equal(verify.risk.action,'verify');
+ assert.equal((await api.cases.list()).cases.find(c=>c.id===v.id).status,'verify');
  const held=await api.respondTransfer(v.id,{choice:'hold',answer:'yes'});assert.equal(held.status,'held');assert.equal(await ledgerCount(v.id),0);assert.equal((await api.getTransfer(v.id)).senderAnswer,'yes');
  await assert.rejects(api.requestOtp(v.id),e=>e.status===409&&e.message==='Lệnh không đang chờ OTP.');
  assert.equal((await api.me()).accounts[0].balance,19900000);
+ const unfinished=(await api.cases.list()).cases.filter(c=>['held','cancelled','verify'].includes(c.status));assert.ok(unfinished.some(c=>c.id===v.id&&c.status==='held'));assert.ok(!unfinished.some(c=>c.id===t.id));
  const rows=(await api.entries(account.id,{direction:'debit'})).entries;assert.equal(rows.length,1);assert.equal(rows[0].transferId,t.id);assert.equal(rows[0].amount,100000);assert.equal(rows[0].balanceAfter,19900000);
  const topped=await api.topup({accountId:account.id,amount:200000});assert.equal(topped.balance,20100000);assert.equal(await ledgerCount(topped.id),2);
  for(const mode of ['network','503']) {
