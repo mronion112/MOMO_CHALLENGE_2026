@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { assess, POLICY_VERSION } from './index.js';
+import { assess, explain, POLICY_VERSION } from './index.js';
 import model, { referenceRows } from './model.js';
 import { distance, fitReference } from './fit-core.js';
 
@@ -148,5 +148,20 @@ assert.doesNotMatch(reasons, /đóng góp|bình phương|quan hệ nhân quả/)
 assert.match(assess(low, unusual).reasons[0], /Người nhận không mới/);
 assert.match(assess(high, normal).reasons[0], /dải cao/);
 assert.match(assess(low, zeros).reasons.join(' '), /bị ẩn 0 lần, tổng cộng 0 ms/);
+
+// Analyst explanation: same distance as the scorer, k nearest references, top two deviations.
+assert.equal(explain(null), null);
+assert.equal(explain({ ...normal, hiddenMs: null }), null);
+const why = explain(unusual);
+assert.equal(why.distance, rawDistance(unusual));
+assert.equal(why.threshold, model.threshold);
+assert.equal(why.foregroundDistance, null);
+assert.equal(why.nearest.length, model.k);
+assert.deepEqual(Object.keys(why.nearest[0]), model.featureNames);
+assert.equal(why.deviations[0].feature, 'editReturns');
+assert.equal(why.deviations[0].value, 100);
+assert.ok(why.deviations.length <= 2);
+const away = explain({ reviewVisibleMs: 17000, editReturns: 0, hiddenCount: 1, hiddenMs: 240000 });
+assert.ok(away.distance > model.threshold && away.foregroundDistance < model.threshold);
 
 console.log('Technical assertions passed; synthetic fixtures only, zero participants. No browser/Worker execution or human effectiveness evaluation claimed.');

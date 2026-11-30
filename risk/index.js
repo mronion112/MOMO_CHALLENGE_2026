@@ -1,5 +1,5 @@
 import artifact from './model.js';
-import { vector, distance } from './fit-core.js';
+import { vector, distance, neighbors } from './fit-core.js';
 
 export const POLICY_VERSION = 'illustrative-policy-v3.1';
 export const PHASE_POLICY_VERSION = `${POLICY_VERSION}:phase-v1`;
@@ -64,6 +64,33 @@ function assessPhase(context, features) {
       'Thời gian hiển thị dài đơn độc không tạo đề xuất xác minh theo pha. Bộ tham chiếu tự tạo không chứng minh an toàn hay gian lận và không suy luận cảm xúc.',
       `Hợp đồng ${PHASE_CONTRACT_VERSION}; chỉ quan sát, quyết định mặc định vẫn dùng combined.`
     ]
+  };
+}
+
+/**
+ * Analyst-only explanation of the k-NN distance: the k nearest stored references and the
+ * two measurements that contribute most to it. Never changes a decision. Null without
+ * valid behavior. foregroundDistance is the distance the combined policy also requires
+ * above threshold when the wallet was hidden (both away measurements set to 0).
+ */
+export function explain(features) {
+  const values = vector(features);
+  if (!values || !values.every(Number.isSafeInteger)) return null;
+  const nearest = neighbors(values, artifact);
+  const mean = j => nearest.reduce((sum, item) => sum + artifact.references[item.index][j], 0) / nearest.length;
+  const deviations = artifact.featureNames.map((feature, j) => ({
+    feature, value: values[j], nearestMean: mean(j),
+    contribution: nearest.reduce((sum, item) => sum + item.contributions[j], 0)
+  })).filter(item => item.contribution > 0)
+    .sort((a, b) => b.contribution - a.contribution).slice(0, 2)
+    .map(({ contribution, ...item }) => item);
+  return {
+    distance: distance(values, artifact),
+    foregroundDistance: values[2] > 0 || values[3] > 0 ? distance([values[0], values[1], 0, 0], artifact) : null,
+    threshold: artifact.threshold,
+    nearest: nearest.map(item => Object.fromEntries(
+      artifact.featureNames.map((name, j) => [name, artifact.references[item.index][j]]))),
+    deviations
   };
 }
 

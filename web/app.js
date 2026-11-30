@@ -3,11 +3,11 @@
   const $ = id => document.getElementById(id);
   const missing = 'Chưa có dữ liệu';
   const money = n => Number.isSafeInteger(n) && n >= 0 ? new Intl.NumberFormat('vi-VN').format(n) + ' ₫' : missing;
-  const statusNames = { draft: 'Bản nháp', verify: 'Cần xác minh', held: 'Đang giữ', cancelled: 'Đã hủy', completed: 'Đã hoàn tất' };
+  const statusNames = { draft: 'Bản nháp', verify: 'Cần xác minh', held: 'Đã dừng để kiểm tra', cancelled: 'Đã hủy', completed: 'Đã hoàn tất' };
   const recipientNames = { friend: 'Người thân', tuition: 'Học phí', new: 'Người nhận mới' };
   const finalStates = new Set(['held', 'cancelled', 'completed']);
   const storageKey = 'nhip-an-recovery-v1';
-  const state = { workspace: null, balance: null, transfer: null, snapshot: null, recipient: 'new', pending: null, busy: false, uncertain: false, cases: [], selected: null, screen: 'entry', analyst: false, editing: false, restore: null };
+  const state = { workspace: null, balance: null, transfer: null, snapshot: null, recipient: 'new', pending: null, busy: false, uncertain: false, cases: [], selected: null, screen: 'entry', analyst: false, editing: false, restore: null, answeredNo: false };
   let storageOK = true;
   let pollTimer;
   let requestGeneration = 0;
@@ -24,6 +24,10 @@
   let phaseAnchor = null;
   let legacyMode = null;
   const uuid = () => crypto.randomUUID ? crypto.randomUUID() : Array.from(crypto.getRandomValues(new Uint8Array(24)), b => b.toString(16).padStart(2, '0')).join('');
+  const sec = ms => `${new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 1 }).format(Math.round(ms / 100) / 10)} giây`;
+  const times = count => `${new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 1 }).format(count)} lần`;
+  const measures = { reviewVisibleMs: ['thời gian xem lại', sec], editReturns: ['quay lại sửa', times], hiddenCount: ['số lần trang bị ẩn', times], hiddenMs: ['thời gian trang bị ẩn', sec] };
+  const choiceNames = { hold: 'Dừng lại để kiểm tra', verified: 'Tự xác nhận đã kiểm tra rồi chuyển', cancel: 'Hủy giao dịch' };
   const put = (id, value) => { $(id).textContent = value == null || value === '' ? missing : String(value); };
   const show = (id, visible) => { $(id).hidden = !visible; };
   const announce = message => put('app-announcement', message);
@@ -73,6 +77,7 @@
     $('invoice-open').disabled = locked;
     $('official-channel').disabled = locked;
     $('verified-officially').disabled = locked;
+    for (const button of document.querySelectorAll('.answer')) button.disabled = locked || state.transfer?.status !== 'verify';
     $('review-consent-off').disabled = !$('telemetry-consent').checked;
     $('verify-transfer').disabled = locked || !canRespond();
     $('review-stop').disabled = locked || !canRespond();
@@ -85,7 +90,6 @@
     $('compare-policies').disabled = state.busy || !state.selected || !state.selected.assessment || state.uncertain;
     $('record-false-positive').disabled = state.busy || !state.selected || state.uncertain;
     for (const el of $('transfer-form').querySelectorAll('input:not(#telemetry-consent), .recipient-choice, [data-amount]')) el.disabled = locked || !!state.transfer;
-    $('analyst-note').disabled = state.busy;
   }
   function balance(value) {
     state.balance = Number.isSafeInteger(value) && value >= 0 ? value : null;
@@ -153,12 +157,12 @@
   }
   function paintMetrics() {
     tick();
-    put('signal-visible-time', metrics ? Math.floor(metrics.reviewVisibleMs) + ' ms' : 'Không thu thập');
-    put('signal-hidden-time', metrics ? Math.floor(metrics.hiddenMs) + ' ms' : 'Không thu thập');
-    put('signal-recipient-edits', metrics ? metrics.hiddenCount : 'Không thu thập');
-    put('signal-review-returns', metrics ? metrics.editReturns : 'Không thu thập');
+    put('signal-visible-time', metrics ? sec(metrics.reviewVisibleMs) : 'Không đo');
+    put('signal-hidden-time', metrics ? sec(metrics.hiddenMs) : 'Không đo');
+    put('signal-hidden-count', metrics ? times(metrics.hiddenCount) : 'Không đo');
+    put('signal-edit-returns', metrics ? times(metrics.editReturns) : 'Không đo');
     for (const phase of ['amount', 'review']) {
-      put(`signal-${phase}-phase`, metrics ? `${Math.floor(metrics.phase[`${phase}VisibleMs`])} ms · ${metrics.phase[`${phase}PauseCount`]} khoảng nghỉ` : 'Không thu thập');
+      put(`signal-${phase}-phase`, metrics ? `${sec(metrics.phase[`${phase}VisibleMs`])} · ${metrics.phase[`${phase}PauseCount`]} lần dừng` : 'Không đo');
     }
   }
   function resetMetrics() {
@@ -183,7 +187,7 @@
       state.pending.noReplay = true;
       save();
     }
-    put('consent-state', metrics ? 'Đang thu thập số tổng hợp và quan sát theo pha' : 'Đang tắt thu thập');
+    put('consent-state', metrics ? 'Đang đo thao tác' : 'Đang tắt đo');
     controls();
   }
   function features() {
@@ -200,6 +204,7 @@
     tick(); state.screen = screen;
     if (screen !== 'review') { auxiliary = null; show('lookup-panel', false); }
     tick();
+    show('consent-box', screen === 'entry');
     show('transfer-entry', screen === 'entry'); show('review-panel', screen === 'review' && !auxiliary); show('transfer-result', screen === 'result');
     for (const [id, name] of [['step-recipient', 'entry'], ['step-review', 'review'], ['step-result', 'result']]) {
       if (name === screen) $(id).setAttribute('aria-current', 'step'); else $(id).removeAttribute('aria-current');
@@ -215,13 +220,19 @@
     focus(analyst ? 'analyst-heading' : 'customer-heading');
     if (analyst && state.workspace) run(loadCases);
   }
-  function assessment(a) {
-    put('decision-label', a ? a.action === 'continue' ? 'Hệ thống cho phép tiếp tục' : 'Hệ thống đề nghị xác minh' : 'Chưa đánh giá');
-    put('decision-title', a ? 'Kết quả kiểm tra của hệ thống' : 'Đối chiếu trước khi xác nhận');
-    put('decision-reason', a ? (a.reasons || []).join(' ') : 'Xác nhận sẽ gửi giao dịch để hệ thống đánh giá và có thể hoàn tất ngay. Bạn có thể giữ hoặc hủy trước bước này.');
+  // Người gửi đọc một câu vì sao bị hỏi; lý do đầy đủ của hệ thống nằm trong phần thu gọn và ở bàn chuyên viên.
+  function assessment(a, context) {
+    const asked = a?.action === 'verify';
+    put('decision-label', asked ? 'Ví hỏi thêm một bước' : 'Chưa xác nhận');
+    put('decision-title', asked ? 'Vì sao ví hỏi thêm?' : 'Kiểm tra lại trước khi xác nhận');
+    put('decision-reason', !asked ? 'Khi bạn xác nhận, ví kiểm tra giao dịch. Nếu không cần hỏi thêm, tiền thử được chuyển ngay.'
+      : (context?.amountBand === 'high' ? 'Bạn đang chuyển một khoản lớn cho người nhận mới.'
+        : context ? 'Bạn đang chuyển cho người nhận mới và đã sửa hoặc dừng lại lâu hơn thường lệ ở bước này.'
+        : 'Ví cần hỏi thêm một câu trước khi chuyển.') + ' Tiền chưa rời ví. Việc hỏi thêm không có nghĩa người nhận là người lừa đảo.');
     $('review-evidence').replaceChildren();
     for (const reason of a?.reasons || []) { const li = document.createElement('li'); li.textContent = reason; $('review-evidence').append(li); }
-    put('policy-continuation-note', a ? a.coverage === 'sufficient' ? 'Đã sử dụng dữ liệu thao tác được đồng ý và ngữ cảnh giao dịch.' : 'Dữ liệu thao tác chưa đủ; xem căn cứ và phiên bản hệ thống trả về.' : 'Chưa có quyết định chính sách. Thông tin ngân hàng, tài khoản, tên và lời nhắn chỉ để bạn tự đối chiếu trên thiết bị; API thử chỉ nhận nhóm người nhận và số tiền.');
+    show('review-evidence-details', !!a);
+    put('policy-continuation-note', a ? a.coverage === 'sufficient' ? 'Ví đã dùng số đo thao tác bạn đồng ý chia sẻ.' : 'Ví không dùng số đo thao tác cho giao dịch này.' : 'Tên, ngân hàng, số tài khoản và lời nhắn chỉ nằm trên thiết bị này để bạn đối chiếu; ví thử không gửi chúng đi.');
     put('build-version', a ? `Mô hình ${a.modelVersion} · Chính sách ${a.policyVersion}` : 'Bản thử nghiệm · Phiên bản chưa tải');
   }
   function renderTransfer(moveFocus = false) {
@@ -234,14 +245,20 @@
     put('review-account', s ? `${s.bank} · ${s.account}` : 'Không lưu thông tin tài khoản trên thiết bị');
     put('review-note', s?.note || 'Không có lời nhắn được lưu');
     put('review-transaction-id', t.id);
-    assessment(t.assessment || null);
-    put('confirm-transfer', t.status === 'verify' ? 'Đã xác minh — tiếp tục chuyển thử' : 'Xác nhận và gửi hệ thống kiểm tra');
-    show('verification-question', t.status === 'verify');
+    assessment(t.assessment || null, t.context);
+    const asked = t.status === 'verify';
+    put('confirm-transfer', asked ? 'Tiếp tục chuyển tiền thử' : 'Xác nhận chuyển tiền thử');
+    // Nút chính là hành động an toàn nhất ở từng trạng thái: xác nhận khi chưa bị hỏi, dừng lại khi đã bị hỏi.
+    $('confirm-transfer').className = 'button ' + (asked ? 'button-secondary' : 'button-primary');
+    $('verify-transfer').className = 'button ' + (asked ? 'button-primary' : 'button-secondary');
+    $('verify-transfer').parentNode.prepend(asked ? $('verify-transfer') : $('confirm-transfer'));
+    show('confirm-transfer', !asked || state.answeredNo); show('verified-label', asked && state.answeredNo);
+    show('verification-question', asked);
     show('official-channel', t.status === 'verify');
     put('transfer-status', statusNames[t.status] || missing);
     $('transfer-status').dataset.status = t.status;
     put('result-heading', statusNames[t.status] || missing);
-    const descriptions = { held: 'Giao dịch đã được giữ và không ghi nợ. Đây là trạng thái cuối; muốn chuyển tiếp, hãy tạo giao dịch mới.', cancelled: 'Hệ thống đã xác nhận hủy giao dịch; không ghi nợ.', completed: 'Hệ thống đã hoàn tất chuyển tiền mô phỏng.', verify: 'Chưa ghi nợ. Hãy tự kiểm tra qua kênh bạn tin cậy trước khi tiếp tục.', draft: 'Chưa xác nhận và chưa ghi nợ.' };
+    const descriptions = { held: 'Giao dịch đã dừng, tiền chưa rời ví. Hãy tự gọi ngân hàng hoặc người nhận qua số bạn đã biết từ trước; đừng gọi số do người đang hối thúc đưa. Khi đã chắc chắn, hãy tạo giao dịch mới.', cancelled: 'Hệ thống đã xác nhận hủy giao dịch; không ghi nợ.', completed: 'Hệ thống đã hoàn tất chuyển tiền mô phỏng.', verify: 'Chưa ghi nợ. Hãy tự kiểm tra qua kênh bạn tin cậy trước khi tiếp tục.', draft: 'Chưa xác nhận và chưa ghi nợ.' };
     put('result-description', descriptions[t.status] || missing);
     put('result-case-id', t.id); put('result-balance', money(state.balance));
     show('resume-transfer', t.status === 'verify'); show('stop-transfer', canRespond());
@@ -272,6 +289,7 @@
   }
   function clearComparison() {
     for (const letter of ['a', 'b', 'c']) { put(`policy-${letter}-action`, 'Chưa có kết quả'); put(`policy-${letter}-reason`, missing); put(`policy-${letter}-version`, 'Phiên bản chưa tải'); }
+    show('policy-b-explain', false);
   }
   async function openCase(id) {
     await loadCases();
@@ -283,15 +301,15 @@
     put('evidence-one-title', 'Căn cứ hệ thống trả về');
     put('evidence-one-value', c.assessment?.reasons?.join(' ') || missing);
     put('evidence-one-source', c.assessment ? `Mô hình ${c.assessment.modelVersion} · Chính sách ${c.assessment.policyVersion}` : missing);
-    put('evidence-two-title', 'Mức đầy đủ của dữ liệu');
-    put('evidence-two-value', c.assessment ? c.assessment.coverage === 'sufficient' ? 'Đủ dữ liệu thao tác cho chính sách' : 'Chưa đủ dữ liệu thao tác' : missing);
-    put('evidence-two-source', 'Nguồn: assessment của đúng giao dịch. API v1 không cung cấp dấu vết thao tác hay bằng chứng bổ sung.');
+    put('evidence-two-title', 'Số đo thao tác đã lưu');
+    put('evidence-two-value', c.assessment ? c.assessment.coverage === 'sufficient' ? 'Chính sách đã dùng bốn số đo dưới đây' : 'Chính sách không dùng số đo thao tác cho ca này' : missing);
+    put('evidence-two-source', 'Nguồn: bốn số tổng hợp ví gửi kèm lúc xác nhận.');
+    for (const [key, [, format]] of Object.entries(measures)) put(`detail-${key}`, Number.isFinite(c.features?.[key]) ? format(c.features[key]) : 'Không đo');
     put('detail-previous-action', c.assessment ? c.assessment.action === 'continue' ? 'Cho tiếp tục' : 'Đề nghị xác minh' : missing);
-    put('detail-user-label', 'Chưa được cung cấp qua API v1');
+    put('detail-user-label', choiceNames[c.finalChoice] || (c.status === 'completed' ? 'Xác nhận, ví không hỏi thêm' : 'Chưa chọn'));
     put('detail-status', statusNames[c.status] || missing);
     put('feedback-status', c.review ? `Đánh giá đã lưu: ${reviewNames[c.review]}` : 'Chưa ghi nhận đánh giá.');
-    $('analyst-note').value = '';
-    $('review-label').value = c.review || 'false_alarm';
+    $('review-label').value = c.review || '';
     show('case-detail', true); controls(); focus('case-heading');
   }
   const reviewNames = { checked: 'Đã đối chiếu', follow_up: 'Cần theo dõi', false_alarm: 'Cảnh báo nhầm' };
@@ -301,7 +319,7 @@
     if (state.transfer) {
       const c = state.cases.find(item => item.id === state.transfer.id);
       if (!c) throw new Error('Không tìm thấy giao dịch trong phiên này. Không gửi lại giao dịch tự động.');
-      state.transfer = { id: c.id, status: c.status, assessment: c.assessment, balance: state.balance };
+      state.transfer = { id: c.id, status: c.status, assessment: c.assessment, context: c.context, balance: state.balance };
     }
     renderTransfer();
   }
@@ -355,7 +373,7 @@
   async function createTransfer() {
     if (!validate() || state.transfer || state.pending || state.uncertain) return;
     state.editing = false;
-    $('verified-officially').checked = false;
+    $('verified-officially').checked = false; state.answeredNo = false;
     state.snapshot = { bank: $('recipient-bank').value.trim(), account: $('recipient-account').value, name: $('recipient-name').value.trim(), amount: Number($('amount').value), note: $('transfer-note').value.trim() };
     await send(operation('create', '/v1/transfers', { recipient: state.recipient, amount: state.snapshot.amount }));
     renderTransfer(true); announce('Đã tạo bản nháp. Hãy xem lại trước khi xác nhận.');
@@ -460,47 +478,36 @@
       put(`policy-${letter}-reason`, fallback ? 'Ca này thiếu dữ liệu theo bước. Hiển thị lại quyết định hiện hành.' : a?.reasons?.join(' ') || missing);
       put(`policy-${letter}-version`, a ? `Mô hình ${a.modelVersion} · Chính sách ${a.policyVersion}` : missing);
     }
-    announce('Đã tải ba kết quả: baseline, combined hiện hành và phase chỉ quan sát.');
+    const e = comparison.explain;
+    show('policy-b-explain', !!e);
+    if (e) {
+      const number = value => new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 2 }).format(value);
+      const parts = [`Khoảng cách tới bộ tham chiếu ${number(e.distance)}, ngưỡng ${number(e.threshold)}.`];
+      if (e.foregroundDistance !== null) parts.push(`Khi bỏ hai số đo trang bị ẩn: ${number(e.foregroundDistance)}.`);
+      if (e.deviations.length) parts.push('Lệch nhiều nhất: ' + e.deviations.map(d => `${measures[d.feature][0]} ${measures[d.feature][1](d.value)}, ba phiên gần nhất trung bình ${measures[d.feature][1](d.nearestMean)}`).join('; ') + '.');
+      parts.push('Ba phiên tham chiếu gần nhất: ' + e.nearest.map(r => `xem lại ${sec(r.reviewVisibleMs)}, sửa ${times(r.editReturns)}, ẩn ${times(r.hiddenCount)}`).join(' · ') + '.');
+      put('policy-b-explain', parts.join(' '));
+    }
+    announce('Đã tải ba kết quả và phần giải thích khoảng cách.');
   }
   async function recordReview() {
     if (!state.selected || !$('false-positive-form').reportValidity()) return;
     const id = state.selected.id, value = $('review-label').value;
     await send(operation('review', `/v1/cases/${encodeURIComponent(id)}/review`, { review: value }));
     if (state.selected?.id === id) await openCase(id);
-    put('feedback-status', `Đã lưu: ${reviewNames[value]}. Ghi chú trên thiết bị không được gửi hoặc lưu qua API v1.`);
+    put('feedback-status', `Đã lưu: ${reviewNames[value]}.`);
     announce('Đã ghi nhận đánh giá cho ca.');
   }
   // Consent starts off; only aggregate counters enter the confirmation payload.
   $('telemetry-consent').checked = false;
-  put('consent-description', 'Nếu đồng ý, ví sẽ đếm thời gian, các khoảng nghỉ khi nhập số tiền và xem lại, số lần quay lại sửa và thời gian trang bị ẩn. Chỉ số tổng hợp được gửi khi bạn xác nhận. Bạn có thể tắt để xóa phần chưa gửi. Ví không ghi phím hoặc đọc ứng dụng khác.');
-  const consentBox = $('telemetry-consent').closest('.consent-box');
-  $('transfer-entry').before(consentBox);
-  put('signal-collection-description', 'Chỉ thu thập khi đồng ý. Pha số tiền bắt đầu khi focus, nhập hoặc chọn số tiền; pha xem lại bắt đầu khi vào bước xem lại. Chỉ thao tác nghiệp vụ và ranh giới pha kết thúc khoảng nghỉ. Tổng thời gian bị ẩn là chẩn đoán cũ, không cộng vào pha. Không khôi phục sau tải trang.');
-  $('signal-visible-time').previousElementSibling.textContent = 'Xem lại hiển thị';
-  $('signal-hidden-time').previousElementSibling.textContent = 'Xem lại bị ẩn';
-  $('signal-recipient-edits').previousElementSibling.textContent = 'Số lần bị ẩn';
-  $('signal-review-returns').previousElementSibling.textContent = 'Quay lại sửa';
-  put('policy-a-name', 'CHỈ DÙNG NGỮ CẢNH'); put('policy-b-name', 'HÀNH VI VÀ NGỮ CẢNH · HIỆN HÀNH');
-  put('policy-c-name', 'THEO TỪNG BƯỚC · CHỈ QUAN SÁT');
-  put('analyst-note-hint', 'Ghi chú chỉ hỗ trợ đối chiếu trên màn hình, không được lưu hoặc gửi: API v1 chỉ lưu nhãn đánh giá. Không nhập dữ liệu cá nhân.');
-  $('analyst-note').required = false;
-  put('record-false-positive', 'Lưu nhãn đánh giá');
-  const label = document.createElement('label'); label.htmlFor = 'review-label'; label.textContent = 'Nhãn đánh giá của chuyên viên';
-  const select = document.createElement('select'); select.id = 'review-label';
-  for (const [value, text] of Object.entries(reviewNames)) { const option = document.createElement('option'); option.value = value; option.textContent = text; select.append(option); }
-  select.value = 'false_alarm'; $('false-positive-form').prepend(label, select);
-  // v1 has no processing status, saved identity endpoint, or separate user-label field.
-  $('case-filter').querySelector('option[value="processing"]')?.remove();
-  $('transfer-form').noValidate = true;
   selectRecipient('new');
-  put('recipient-name-hint', 'Đã điền thông tin hư cấu để bạn thử. Không cần nhập tài khoản thật.');
   // Capture genuine business actions before run() freezes collection. No key events or values are recorded.
   document.addEventListener('click', event => {
     if (!event.isTrusted || !(event.target instanceof Element)) return;
     const button = event.target.closest('button');
     if (!button || button.disabled || !button.closest('#customer-workspace') || button.closest('.consent-box') || button.closest('#lookup-panel') || button.id === 'review-consent-off') return;
     if (button.matches('[data-amount]') && state.screen === 'entry') { tick(); amountStarted = true; tick(); }
-    if (button.matches('.recipient-choice, [data-amount], #review-button, #confirm-transfer, #verify-transfer, #review-stop, #stop-transfer, #edit-recipient, #invoice-open, #official-channel')) meaningful();
+    if (button.matches('.recipient-choice, [data-amount], #review-button, #confirm-transfer, #verify-transfer, #review-stop, #stop-transfer, #edit-recipient, #invoice-open, #official-channel, .answer')) meaningful();
   }, true);
   $('amount').addEventListener('focus', event => {
     if (!event.isTrusted || state.screen !== 'entry' || state.busy) return;
@@ -518,6 +525,9 @@
   $('invoice-open').addEventListener('click', () => openAuxiliary('invoice'));
   $('official-channel').addEventListener('click', () => openAuxiliary('official'));
   $('lookup-return').addEventListener('click', closeAuxiliary);
+  // Có / Chưa chắc: dừng lệnh ngay. Không: mở ô tự xác nhận rồi mới cho tiếp tục.
+  for (const id of ['answer-yes', 'answer-unsure']) $(id).addEventListener('click', () => run(() => respond('hold')));
+  $('answer-no').addEventListener('click', () => { state.answeredNo = true; renderTransfer(); focus('verified-officially'); });
   $('verified-officially').addEventListener('change', event => { if (event.isTrusted) meaningful(); controls(); });
   $('review-consent-off').addEventListener('click', () => { $('telemetry-consent').checked = false; consentChanged(); });
   $('transfer-form').addEventListener('submit', e => { e.preventDefault(); if (e.isTrusted) meaningful(); run(createTransfer); });

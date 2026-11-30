@@ -19,7 +19,8 @@ export default {
     if (!['GET','HEAD'].includes(request.method)) return new Response(null,{status:405});
     return new Response(request.method === 'HEAD' ? null : file[1],{headers:{
       'Content-Type':file[0]+'; charset=utf-8','Cache-Control':'no-cache',
-      'X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer'
+      'X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer',
+      'Content-Security-Policy':"default-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
     }});
   }
 };`;
