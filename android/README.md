@@ -4,7 +4,7 @@ Anh em làm phần mô phỏng có thể dùng ngay package `vn.nhipan.trial`, A
 
 ## Handoff cho người tích hợp
 
-1. Cài APK debug trên Android từ API 23 hoặc mở thư mục `android/` bằng Android Studio và chạy app. Trên emulator trống có thể dùng `adb install -r app-debug.apk`. Khởi động bằng biểu tượng Nhịp An hoặc `adb shell am start -n vn.nhipan.trial/.WalletActivity`.
+1. Tải [APK thử 0.2.0](https://github.com/giaminhh041223/nhip-an-android-downloads/releases/download/v0.2.0/Nhip-An-0.2.0.apk) và cài trên Android từ API 23 hoặc mở thư mục `android/` bằng Android Studio và chạy app. Trên emulator trống có thể dùng `adb install -r app-debug.apk`. Khởi động bằng biểu tượng Nhịp An hoặc `adb shell am start -n vn.nhipan.trial/.WalletActivity`.
 2. Đi theo sáu bước trong bảng. Mỗi ID có tiền tố `vn.nhipan.trial:id/`. Schema chỉ rõ nút, ô nhập, màn kết thúc và lựa chọn khi được hỏi thêm. Tên tiếng Việt dùng để người thử đối chiếu.
 3. Ví dùng QR học phí đóng gói sẵn và một nút xác thực mô phỏng. Không cần tài khoản, camera, sinh trắc học hay thông tin ngân hàng. Mỗi lượt mới mặc định tắt đo thao tác.
 
@@ -21,7 +21,7 @@ Anh em làm phần mô phỏng có thể dùng ngay package `vn.nhipan.trial`, A
 
 ## Điều gì tạo ra cảnh báo?
 
-Khi người thử đồng ý, app đo thời gian hiển thị ở từng bước. Tại bước xem lại, cùng bộ k-NN với ví web chấm bốn đại lượng gồm thời gian xem lại, số lần quay về sửa, số lần rời màn và tổng thời gian rời màn. App hỏi thêm khi số tiền trên 5 triệu cho người nhận mới, hoặc khi số tiền trên 500 nghìn cho người nhận mới và k-NN đánh dấu khác thường. Người dùng quyết định giữ hoặc tiếp tục. Mốc vận hành và 12 mẫu tham chiếu tự tạo chỉ phục vụ kiểm tra tích hợp.
+Khi người thử đồng ý, app đo thời gian hiển thị ở từng bước. Tại bước xem lại, bộ k-NN chấm bốn đại lượng gồm thời gian xem lại, số lần quay về sửa, số lần rời màn và tổng thời gian rời màn. App hỏi thêm khi số tiền trên 5 triệu cho người nhận mới, hoặc khi chuyển trên 500 nghìn đến 5 triệu cho người nhận mới và có bằng chứng thao tác khác thường. Trên Android 0.2.0, khi ví đã bị đưa xuống nền, cả điểm gốc và điểm tính lại sau khi đặt hai số đo rời ví về 0 đều phải vượt ngưỡng. Cách này giữ lại cảnh báo khi có thêm dấu hiệu trong ví như sửa đi sửa lại số tiền. Một người bị hướng dẫn mà chỉ rời ví để nghe điện thoại cũng có thể đi tiếp. Người dùng quyết định giữ hoặc tiếp tục. Mốc vận hành và 12 mẫu tham chiếu tự tạo chỉ phục vụ kiểm tra tích hợp.
 
 Quy tắc thử cho chuỗi thao tác nhanh ghi nhận khi ít nhất ba trong năm bước từ chọn chuyển đến xem lại có tổng thời gian hiển thị dưới một giây mỗi bước. Cờ này xuất hiện trong số liệu đối chiếu và trọng số của nó trong quyết định hiện tại bằng 0. Với luồng QR này, người nhận luôn là người mới. App loại thời gian đọc hóa đơn nội bộ khỏi thời gian xem lại. Khi người dùng rời ví, Android chỉ ghi nhận vòng đời của màn hình ví.
 
@@ -31,10 +31,16 @@ Quy tắc thử cho chuỗi thao tác nhanh ghi nhận khi ít nhất ba trong n
 |---|---|---|
 | Cùng bốn số đo, người nhận mới, số tiền trung bình | 135 tổ hợp so sánh Java với bộ chấm trên web | Quyết định khớp 135/135 |
 | Học phí 2 triệu, xem hóa đơn trong ví 4 phút | Đồng hồ kiểm thử, 17 giây xem lại ngoài hóa đơn | Hoàn tất, trừ đúng một lần |
-| Cùng số tiền và thời gian, người dùng ra ngoài tra hóa đơn | Đồng hồ kiểm thử | Bị hỏi thêm. Đây là ca cảnh báo nhầm đã tái hiện |
+| Cùng số tiền và thời gian, người dùng ra ngoài tra hóa đơn | Đồng hồ kiểm thử | 0.1 hỏi thêm; 0.2.0 hoàn tất và còn 18 triệu |
+| Học phí 2 triệu, nhấn Home, chờ 240,003 giây thực rồi mở lại đúng giao dịch | Android Emulator API 30, APK 0.2.0 | Ví đo được 1 lần ẩn trong 239.755 ms; xác nhận lần đầu đi thẳng đến “Đã chuyển tiền thử” |
+| Cùng lượt rời ví 4 phút, thêm 10 lần quay lại sửa | Đồng hồ kiểm thử | Vẫn yêu cầu xác minh; chọn giữ thì số dư giữ nguyên |
 | Nhiều bước liên tiếp rất nhanh, số tiền 100 nghìn | Đồng hồ kiểm thử | Có cờ quan sát, vẫn hoàn tất |
 | Lượt mới, tắt đo, chuyển 6 triệu rồi giữ | Android Emulator API 30 | Hiện cảnh báo theo số tiền. Giữ lệnh thành công |
 | Lượt 2 triệu có đồng ý đo, mở và đóng hóa đơn | Android Emulator API 30, thao tác qua ID | Đi đủ sáu màn, hoàn tất và hiện số liệu |
+
+Trong ca có 17 giây xem lại, 0 lần sửa và 1 lần rời ví 240 giây, khoảng cách k-NN gốc bằng 10,002. Khi bỏ hai số đo rời ví, khoảng cách còn 0,348, dưới ngưỡng minh họa 3,736. Cùng ca đó với 10 lần sửa có khoảng cách sau khi bỏ số đo rời ví bằng 6,591, nên ví vẫn hỏi thêm. Đây là khoảng cách trong không gian đặc trưng.
+
+Tệp phát hành `Nhip-An-0.2.0.apk` có kích thước 24.565 byte và SHA-256 `d959c0fec7d45d6d599e8baf36b81a2f38e891ed8daed0ebdf56b98b631cee7c`. Tệp tải lại công khai khớp với bản đã cài trên emulator. [Trang phát hành](https://github.com/giaminhh041223/nhip-an-android-downloads/releases/tag/v0.2.0)
 
 135 tổ hợp trên kiểm tra hai bản triển khai của cùng một mô hình. Chúng không phải 135 người dùng hay 135 ca lừa đảo. Chưa có số liệu độ nhạy hoặc tỷ lệ báo nhầm trên giao dịch của người thật. Người bị hướng dẫn mà vẫn thao tác như thường có thể lọt. [Khảo sát dữ liệu công khai](../evaluation/public-data-survey.md)
 

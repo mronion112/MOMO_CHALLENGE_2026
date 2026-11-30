@@ -82,6 +82,27 @@ await phaseReplay({ ...legacy, phase: phaseZero });
 await phaseReplay({ ...legacy, phase: { ...phaseZero, amountPauseCount: 2, reviewPauseCount: 1 } });
 await phaseReplay({ ...legacy, phase: phaseMax }, { newPayee: true, amountBand: 'high' });
 await phaseReplay({ ...legacy, phase: phaseMax }, { newPayee: false, amountBand: 'low' });
+const invoiceGuest = guest();
+await invoiceGuest('session', {});
+const invoiceFeatures = { reviewVisibleMs: 17000, editReturns: 0, hiddenCount: 1, hiddenMs: 240000 };
+for (const [edits, expected] of [[0, 'completed'], [10, 'verify']]) {
+  const draft = await invoiceGuest('transfers', { recipient: 'tuition', amount: 2000000 });
+  const confirmed = await invoiceGuest('transfers/' + draft.id + '/confirm', {
+    features: { ...invoiceFeatures, editReturns: edits }
+  });
+  assert.equal(confirmed.status, expected);
+  assert.equal(confirmed.balance, 18000000);
+  if (edits === 0) {
+    // Emulate an assessment persisted before the upgrade; the operator must see its original decision.
+    const oldDraft = await invoiceGuest('transfers', { recipient: 'tuition', amount: 2000000 });
+    const previous = { ...confirmed.assessment, policyVersion: 'illustrative-policy-v2:combined', action: 'verify' };
+    await env.DB.prepare('UPDATE transfers SET context_json = ?, features_json = ?, assessment_json = ?, status = ? WHERE id = ?')
+      .bind(JSON.stringify(mediumContext), JSON.stringify(invoiceFeatures), JSON.stringify(previous), 'verify', oldDraft.id).run();
+    const historical = await invoiceGuest('cases/' + oldDraft.id + '/compare', {});
+    assert.deepEqual(historical.combined, previous);
+    assert.deepEqual(historical.phase, previous);
+  }
+}
 const capped = await phaseGuest('assessments', { context: mediumContext,
   features: { reviewVisibleMs: 86400001, editReturns: 10001, hiddenCount: 10001, hiddenMs: Number.MAX_SAFE_INTEGER } });
 assert.equal(capped.score, phaseAssess(mediumContext,

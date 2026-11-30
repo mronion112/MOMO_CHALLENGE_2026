@@ -32,7 +32,7 @@ Thời gian hiển thị so sánh được chỉ cộng khi pha đang hiển th�
 
 Trả `compare = {baseline, combined, phase}` với cùng schema kết quả hiện hành.
 
-- `baseline`, `combined`: giữ nguyên thuật toán và quy tắc low/high.
+- `baseline` giữ quy tắc ngữ cảnh. Từ `illustrative-policy-v3`, khi người nhận mới, số tiền trung bình và ví từng bị ẩn, `combined` yêu cầu k-NN tổng hợp vượt ngưỡng và thêm một trong hai căn cứ. Căn cứ thứ nhất là khoảng cách vẫn vượt ngưỡng khi đặt cả hai số đo rời ví về 0. Căn cứ thứ hai là dữ liệu pha hợp lệ có ít nhất hai khoảng nghỉ ở bước số tiền và một ở bước xác nhận. Điểm công bố vẫn tính từ bốn số đo quan sát được. Android 0.2.0 hỗ trợ căn cứ thứ nhất.
 - Thiếu `phase`: `compare.phase` sao chép kết quả incumbent `combined`.
 - Có `phase`: chỉ thử nghiệm trong medium band. Candidate yêu cầu đồng thời legacy kNN đạt ngưỡng incumbent, `amountPauseCount >= 2` và `reviewPauseCount >= 1`.
 - Tra cứu lâu đơn độc không tạo candidate.
@@ -41,4 +41,4 @@ Xác nhận mặc định dùng incumbent `combined`; `phase` chỉ phục vụ 
 
 ## 4. Replay
 
-Replay lịch sử dùng nguyên dữ liệu đã lưu; không suy diễn pha từ aggregate. Bản ghi thiếu pha áp dụng fallback trên. Phiên bản hợp đồng và cấu hình kNN phải được cố định để tái lập kết quả.
+Khi so sánh ca đã chốt, cột `combined` trả quyết định cùng phiên bản đã lưu lúc xác nhận. Hai phương án đối chiếu tính trên dữ liệu gốc và hiển thị phiên bản riêng. Bản ghi thiếu pha áp dụng fallback trên.

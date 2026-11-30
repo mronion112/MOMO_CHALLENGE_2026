@@ -322,7 +322,8 @@ async function handle(request, env) {
     const features = JSON.parse(row.features_json);
     // Replay the stored snapshot without normalization or inferred phase data.
     const baseline = evaluate(context, features, 'baseline').assessment;
-    const combined = evaluate(context, features, 'combined').assessment;
+    // Preserve the decision the sender saw, including earlier policy versions and fallbacks.
+    const combined = JSON.parse(row.assessment_json);
     const phase = features !== null && Object.prototype.hasOwnProperty.call(features, 'phase')
       ? evaluate(context, features, 'phase').assessment
       : structuredClone(combined);

@@ -2,7 +2,7 @@
 
 [Mở ví thử và bàn chuyên viên](https://nhip-an.minh-nguyen-5105.chatgpt.site)
 
-[Bản Android sáu bước, hợp đồng tích hợp và lịch làm việc tới 02/12](android/README.md)
+[Tải APK Android 0.2.0](https://github.com/giaminhh041223/nhip-an-android-downloads/releases/download/v0.2.0/Nhip-An-0.2.0.apk) · [Bản Android sáu bước, hợp đồng tích hợp và lịch làm việc tới 02/12](android/README.md)
 
 Mỗi trình duyệt được cấp một ví riêng với 20.000.000 đồng mô phỏng. Chọn người nhận, nhập số tiền rồi xem lại. Chuyển 6.000.000 đồng cho người nhận mới sẽ yêu cầu kiểm tra thêm theo chính sách ngữ cảnh. Chọn dừng để giữ lệnh, sau đó mở bàn chuyên viên để tra cùng mã ca và so sánh ba chính sách. Ví dùng người nhận hư cấu. Tùy chọn ghi số đo thao tác mặc định tắt.
 
@@ -12,7 +12,9 @@ Bật đồng ý chia sẻ số tổng hợp, chọn **Học phí** và **2.000.
 
 Quyết định trên ví dùng mô hình k-NN bốn số đo và ngữ cảnh. Phương án theo bước chỉ chạy đối chiếu và dùng thêm các khoảng nghỉ khi nhập số tiền và xem lại. Nếu thiếu dữ liệu theo bước, cột thứ ba hiển thị lại kết quả hiện hành. [Hợp đồng đo và chấm điểm](contracts/phase.md)
 
-Trong Chromium mô phỏng Pixel 7, giữ nguyên người nhận mới và số tiền 2 triệu đồng, hai lượt tra hóa đơn mẫu 15 và 240 giây đều hoàn tất. Khi mô phỏng sự kiện trang bị ẩn để tra ở ngoài, 15 giây cho tiếp tục, còn 240 giây khiến chính sách hiện hành hỏi nhầm. Phương án theo bước cho tiếp tục cả hai. Một phiên mô phỏng được hướng dẫn có cùng 240 giây ẩn cộng với hai khoảng nghỉ khi nhập số tiền và một khoảng nghỉ khi xem lại được cả hai chính sách đề nghị xác minh. Một phiên được hướng dẫn với các thao tác thông thường vẫn lọt qua. Đây là kiểm thử kỹ thuật dùng đồng hồ giả lập, chưa có người thử hoặc tỷ lệ hiệu quả thực tế.
+Trong phép thử trước khi sửa (chính sách v2), trên Chromium mô phỏng Pixel 7, giữ nguyên người nhận mới và số tiền 2 triệu đồng, hai lượt tra hóa đơn mẫu 15 và 240 giây đều hoàn tất. Khi mô phỏng sự kiện trang bị ẩn để tra ở ngoài, 15 giây cho tiếp tục, còn 240 giây khiến chính sách v2 hỏi nhầm. Phương án theo bước cho tiếp tục cả hai. Một phiên mô phỏng được hướng dẫn có cùng 240 giây ẩn cộng với hai khoảng nghỉ khi nhập số tiền và một khoảng nghỉ khi xem lại được cả hai chính sách đề nghị xác minh. Một phiên được hướng dẫn với các thao tác thông thường vẫn lọt qua. Đây là kiểm thử kỹ thuật dùng đồng hồ giả lập, chưa có người thử hoặc tỷ lệ hiệu quả thực tế.
+
+Android 0.2.0 và mã nguồn web v3 yêu cầu thêm bằng chứng trong ví trước khi hỏi về một lượt rời màn hình ở dải tiền trung bình. Link web phía trên đang chạy phiên bản đã phát hành trước đó. Thử thay đổi này trên điện thoại bằng APK 0.2.0.
 
 ## Chạy trên máy
 

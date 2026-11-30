@@ -67,6 +67,16 @@ assert.equal(assess({ newPayee: true, amountBand: 'low' }, unusual).action, 'con
 assert.equal(assess(high, normal).action, 'verify');
 assert.equal(assess(low, unusual).score, assess(medium, unusual).score);
 
+// Background duration is not a four-minute whitelist. Check both sides of that duration.
+for (const hiddenMs of [15000, 239999, 240000, 240001, 600000]) {
+  const lookup = { reviewVisibleMs: 17000, editReturns: 0, hiddenCount: 1, hiddenMs };
+  assert.equal(assess(medium, lookup).action, 'continue');
+  assert.equal(assess(high, lookup).action, 'verify');
+  assert.equal(assess(medium, { ...lookup, editReturns: 10 }).action, 'verify');
+  const d = rawDistance(lookup);
+  assert.equal(assess(medium, lookup).score, d / (1 + d));
+}
+
 const invalidFeatures = [null, undefined, {}, [], 'invalid'];
 for (const key of model.featureNames) {
   for (const bad of [null, undefined, NaN, Infinity, -Infinity, -1, '0', false, 0.5, Number.MAX_SAFE_INTEGER + 1]) {
