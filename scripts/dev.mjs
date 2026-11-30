@@ -5,6 +5,7 @@ import { randomBytes } from 'node:crypto';
 
 // This DB is in memory, so a process-local random secret has the same lifetime.
 const env = { DB: localDb(), BANK_SECRET: process.env.BANK_SECRET || randomBytes(32).toString('hex'),
+  ANALYST_USERS: process.env.ANALYST_USERS ?? 'chuyenvien',
   PBKDF2_ITERATIONS: process.env.PBKDF2_ITERATIONS || '100000' };
 const port = Number(process.env.PORT || 8787);
 createServer(async (req, res) => {

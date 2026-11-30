@@ -27,6 +27,17 @@ export async function authenticate(ctx) {
   ctx.session = { id: row.id, createdAt: row.created_at, clientHash: ctx.clientHash };
   ctx.user = await q(ctx.db, 'SELECT * FROM users WHERE id=?', [row.user_id]).first();
 }
+// Count every v2 request carrying a live session, including public/unknown routes
+// and invalid bodies. The shared limiter increments atomically in one SQL statement.
+export async function throttleSession(ctx) {
+  const secret=cookie(ctx.request,'nhip_an_session');
+  if (!secret) return;
+  const session=await q(ctx.db,`SELECT s.id FROM sessions s JOIN users u ON u.id=s.user_id
+    WHERE s.token_hash=? AND s.expires_at>? AND s.last_seen_at>? AND s.created_at>?
+    AND u.kind<>'system' AND (u.expires_at IS NULL OR u.expires_at>?)`,
+    [await hash(secret),ctx.now,ctx.now-900000,ctx.now-43200000,ctx.now]).first();
+  if (session) await limit(ctx.db,'session:'+session.id,ctx.now,240,60000);
+}
 async function register(ctx, guest) {
   const {db, body, now, env} = ctx;
   fields(body, guest ? [] : ['username','displayName','password','pin']);
