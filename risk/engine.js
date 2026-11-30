@@ -50,9 +50,13 @@ const RULES = [
     f => `Người nhận mới thứ ${f.velocity.newPayees24h + 1} trong 24 giờ.`],
   ['STRUCTURING_NEAR_LIMIT', 35, f => ge(f.velocity.nearThreshold24h, 2),
     f => `${f.velocity.nearThreshold24h} lệnh trong 24 giờ nằm sát dưới một ngưỡng kiểm tra.`],
-  ['STRUCTURING_SPLIT', 40,
+  // Same weight as the context rule: the slices add up to a transfer that would have been asked about.
+  ['STRUCTURING_SPLIT', 60,
     f => lt(f.transfer.amount, 5000001) && ge(f.velocity.sumToPayee24h, 1) && ge(f.velocity.sumToPayee24h + f.transfer.amount, 5000001),
     f => `Tổng chuyển cho cùng người nhận trong 24 giờ lên ${vnd(f.velocity.sumToPayee24h + f.transfer.amount)}, chia thành nhiều lệnh nhỏ.`],
+  ['STRUCTURING_CONTINUED', 50,
+    f => lt(f.transfer.amount, 5000001) && ge(f.velocity.sumToPayee24h, 5000001),
+    f => `Người nhận này đã nhận ${vnd(f.velocity.sumToPayee24h)} trong 24 giờ qua nhiều lệnh nhỏ, và vẫn đang nhận thêm.`],
   ['PASS_THROUGH', 40,
     f => f.payee.isNew === true && lt(f.sender.msSinceInbound, 30 * MIN) && ge(f.transfer.amount, 0.8 * f.sender.lastInboundAmount) && ge(f.sender.lastInboundAmount, 1000000),
     f => `Tiền vừa nhận ${mins(f.sender.msSinceInbound)} phút trước được chuyển tiếp gần hết cho người nhận mới.`],
@@ -67,7 +71,7 @@ const RULES = [
     f => `Nhập sai PIN ${f.transfer.pinFailures} lần trước khi đúng.`],
   ['NEW_CLIENT', 25, f => f.session.newClient === true && ge(f.sender.completedCount, 1),
     () => 'Phiên đăng nhập từ trình duyệt hoặc mạng chưa từng thấy ở tài khoản này.'],
-  ['NEW_CLIENT_NEW_PAYEE', 20, f => f.session.newClient === true && f.payee.isNew === true && ge(f.sender.completedCount, 1),
+  ['NEW_CLIENT_NEW_PAYEE', 35, f => f.session.newClient === true && f.payee.isNew === true && ge(f.sender.completedCount, 1),
     () => 'Thiết bị lạ chuyển cho người nhận mới.'],
   ['MANY_SESSIONS', 15, f => ge(f.session.activeSessions, 3),
     f => `Tài khoản đang mở ${f.session.activeSessions} phiên cùng lúc.`],
@@ -89,8 +93,11 @@ const RULES = [
     f => `Số tiền gấp ${Math.round(f.transfer.amount / f.sender.medianAmount)} lần mức thường chuyển của tài khoản này.`],
   ['YOUNG_ACCOUNT_LARGE', 15, f => lt(f.sender.accountAgeMs, 10 * MIN) && ge(f.transfer.amount, 5000001),
     f => `Tài khoản mở ${mins(f.sender.accountAgeMs)} phút trước chuyển khoản lớn.`],
-  ['REPEAT_ALERTS', 30, f => ge(f.velocity.alerts1h, 2),
-    f => `${f.velocity.alerts1h} lệnh của tài khoản này đã bị hỏi thêm hoặc dừng trong 1 giờ qua.`],
+  // Escalates: answering the question or passing the OTP again and again must not stay at the same tier.
+  ['REPEAT_ALERTS', 30, f => ge(f.velocity.alerts1h, 2) && lt(f.velocity.alerts1h, 4),
+    f => `${f.velocity.alerts1h} lệnh của tài khoản này đã cần thêm bước, bị hỏi hoặc dừng trong 1 giờ qua.`],
+  ['REPEAT_ALERTS_HIGH', 60, f => ge(f.velocity.alerts1h, 4),
+    f => `${f.velocity.alerts1h} lệnh của tài khoản này đã cần thêm bước, bị hỏi hoặc dừng trong 1 giờ qua.`],
 ];
 export const RULE_CODES = Object.freeze(RULES.map(rule => rule[0]));
 
