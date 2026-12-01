@@ -5,7 +5,7 @@ import { el, link, button, empty, toast, restriction } from '../components.js';
 export async function home() {
   const { user, accounts } = await api.me();
   const root = el('section', 'stack');
-  root.append(el('p', 'eyebrow', 'KHÔNG GIAN CỦA BẠN'), el('h1', '', `Chào ${user.displayName}`));
+  root.append(el('h1', '', `Chào ${user.displayName}`));
   const account = accounts[0];
   if(api.demoPin) root.append(el('p','notice',`PIN dùng thử: ${api.demoPin}. Hãy ghi nhớ PIN; mã chỉ hiện trong phiên trình duyệt này.`));
   if (!account) { root.append(empty('Chưa có tài khoản', 'Tài khoản sẽ xuất hiện tại đây khi có dữ liệu.')); return root; }
@@ -18,7 +18,7 @@ export async function home() {
     toggle.textContent = hidden ? 'Hiện số dư' : 'Ẩn số dư'; toggle.setAttribute('aria-pressed', String(hidden));
   }, 'text'); toggle.setAttribute('aria-pressed', 'false'); toggle.setAttribute('aria-controls', balance.id);
   heading.append(el('p', 'hint', 'Số dư mô phỏng'), toggle);
-  const numberRow=el('div','account-heading');const copy=button('',async()=>{try{await navigator.clipboard.writeText(account.number);toast('Đã sao chép số tài khoản.');}catch{toast('Chưa sao chép được. Hãy chọn số tài khoản để sao chép.');}},'text');copy.setAttribute('aria-label','Sao chép số tài khoản');copy.append(icon('copy'));numberRow.append(el('p','account-number numeric',account.number),copy);card.append(el('p','hint','TÀI KHOẢN THANH TOÁN'),el('h2','',account.name),numberRow,heading,balance);
+  const numberRow=el('div','account-heading');const copy=button('',async()=>{try{await navigator.clipboard.writeText(account.number);toast('Đã sao chép số tài khoản.');}catch{toast('Chưa sao chép được. Hãy chọn số tài khoản để sao chép.');}},'text');copy.setAttribute('aria-label','Sao chép số tài khoản');copy.append(icon('copy'));numberRow.append(el('p','account-number numeric',account.number),copy);card.append(el('p','hint','Tài khoản thanh toán'),el('h2','',account.name),numberRow,heading,balance);
   const quick = el('div', 'quick-actions');
   for (const [label, route] of [['Chuyển tiền','transfer'], ['Nạp thử','topup'], ['Danh bạ','beneficiaries'], ['Sao kê','history']]) {const item=link(label,route);item.prepend(icon(route));quick.append(item);}
   restriction(root,account,quick.querySelector('[href="#/transfer"]'));

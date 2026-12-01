@@ -62,7 +62,7 @@ async function render(route) {
     if (generation !== current) return;
     if(route === 'welcome' && sessionExpired) screen.prepend(el('p','notice','Phiên đã hết hạn'));
     main.replaceChildren(screen); main.scrollTop=0;
-    document.title = `${screen.querySelector('h1')?.textContent || 'Nhịp An'} · Nhịp An Sandbox`;
+    document.title = `${screen.querySelector('h1')?.textContent || 'TechIn Bank'} · TechIn Bank sandbox`;
   } catch (error) {
     if (generation !== current) return;
     const failure = empty(error.status === 404 ? 'Chưa khả dụng' : 'Chưa tải được', error.status === 404 ? 'Máy chủ chưa triển khai tính năng này.' : api.errorMessage(error));
@@ -75,7 +75,7 @@ startRouter(render);
 function updateUnread(unread) {
  const anchor=navLinks.find(([name])=>name==='notifications')[1];
  const label=unread?`Thông báo (${unread} chưa đọc)`:'Thông báo';
- anchor.lastChild.textContent=label;anchor.setAttribute('aria-label',label);
+ anchor.setAttribute('aria-label',label);if(unread)anchor.dataset.unread=unread>9?'9+':String(unread);else delete anchor.dataset.unread;
 }
 async function refreshUnread(){if(!hadSession)return;try{updateUnread((await api.me()).unread);}catch{/* Route guard handles expired sessions. */}}
 window.addEventListener('bank-operation',refreshUnread);

@@ -1,7 +1,15 @@
+/* TechIn Bank · sandbox. Own identity: indigo ink on a cool canvas, with a security-print
+   line pattern on the account card as the one loud element. No external fonts or assets. */
 :root {
- --cream:#f7f4ed; --paper:#fffefa; --ink:#342438; --muted:#706873;
- --line:#ded8d9; --teal:#23665d; --teal-pale:#eaf2ed; --plum-pale:#eee7ef;
- --danger:#9a353f; --radius:20px;
- --serif:Cambria,'Noto Serif','Times New Roman',serif;
- --sans:system-ui,-apple-system,'Segoe UI',sans-serif;
+ --canvas:#eef1f7; --backdrop:#dfe4ef; --surface:#ffffff;
+ --line:#d5dbe8; --line-soft:#e7eaf2;
+ --ink:#131738; --muted:#565d7c;
+ --brand:#2b3ad2; --brand-deep:#161b6b; --brand-tint:#e8eafe;
+ --positive:#0a7558; --positive-tint:#dff3ea;
+ --warn:#7a5200; --warn-tint:#fff0c7;
+ --hold:#8f4317; --hold-tint:#fce5d6;
+ --danger:#ae2338; --danger-tint:#fbe2e6;
+ --r-control:12px; --r-card:18px; --r-hero:22px;
+ --sans:'Segoe UI Variable Text','Segoe UI',system-ui,-apple-system,Roboto,'Helvetica Neue',Arial,sans-serif;
+ --display:'Segoe UI Variable Display','Segoe UI',system-ui,-apple-system,Roboto,'Helvetica Neue',Arial,sans-serif;
 }

@@ -329,7 +329,7 @@ END;
 -- Danh tính hoàn toàn hư cấu; system không có mật khẩu/PIN và không đăng nhập.
 -- Năm đối ứng có chủ riêng để giữ một payment account mỗi người dùng.
 INSERT INTO users (id, display_name, kind, created_at) VALUES
-  ('usr-system-source', 'Nguồn nạp thử Nhịp An', 'system', 1796086800000),
+  ('usr-system-source', 'Nguồn nạp thử TechIn Bank', 'system', 1796086800000),
   ('usr-sample-relative', 'An Mây Hư Cấu', 'system', 1796086800000),
   ('usr-sample-school', 'Trường Mây Tím Hư Cấu', 'system', 1796086800000),
   ('usr-sample-bills', 'Dịch vụ Đom Đóm Hư Cấu', 'system', 1796086800000),
@@ -339,7 +339,7 @@ INSERT INTO users (id, display_name, kind, created_at) VALUES
 -- Số payment: 12 chữ số, chữ số cuối kiểm Luhn; API chịu trách nhiệm kiểm Luhn.
 -- Tất cả số dư seed = 0; mọi khoản cấp tiền phải đi qua topup và sổ cái.
 INSERT INTO accounts (id, user_id, number, name, kind, created_at) VALUES
-  ('acc-system-source', 'usr-system-source', 'NGUON-NAP-THU', 'Nguồn nạp thử Nhịp An', 'system', 1796086800000),
+  ('acc-system-source', 'usr-system-source', 'NGUON-NAP-THU', 'Nguồn nạp thử TechIn Bank', 'system', 1796086800000),
   ('acc-sample-relative', 'usr-sample-relative', '880000000013', 'An Mây Hư Cấu', 'payment', 1796086800000),
   ('acc-sample-school', 'usr-sample-school', '880000000021', 'Trường Mây Tím Hư Cấu', 'payment', 1796086800000),
   ('acc-sample-bills', 'usr-sample-bills', '880000000039', 'Dịch vụ Đom Đóm Hư Cấu', 'payment', 1796086800000),

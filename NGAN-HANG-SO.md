@@ -10,6 +10,8 @@ Soạn 23:50 ngày 30/11/2026, nối tiếp [NANG-CAP.md](NANG-CAP.md). Mục ti
 > - **Khác kế hoạch:** ứng dụng ngân hàng ở `/bank.html` trong cùng bản dựng với ví v1 ở `/`, nên không cần URL mới; thêm lớp phát hiện bất thường ([PHAT-HIEN-BAT-THUONG.md](PHAT-HIEN-BAT-THUONG.md)) và hướng dẫn tấn công thử ([TAN-CONG-THU.md](TAN-CONG-THU.md)); thêm migration `0002_expiry.sql` để dọn khách hết hạn.
 > - **Để triển khai cần:** áp migration `0001` và `0002` trên D1; đặt `BANK_SECRET` (ít nhất 32 ký tự ngẫu nhiên, giữ nguyên suốt vòng đời DB) và `ANALYST_USERS`; đăng ký tên chuyên viên trước khi công khai URL; chạy `node scripts/redteam.mjs --url <địa chỉ>`.
 
+> **Tên và giao diện, cập nhật 01/12.** Ứng dụng ngân hàng ở `/bank.html` mang tên **TechIn Bank** với hệ thiết kế riêng (xanh chàm trên nền xám lạnh, thẻ tài khoản có họa tiết đường vân kiểu in bảo an, biểu trưng hai vạch "một nhịp dừng"). Không dùng tài sản hay bố cục của ngân hàng thật. Tên Nhịp An còn lại ở ví v1 (`/`), tên dự án, tên cookie và tài liệu; trong tài liệu này "Nhịp An" chỉ dự án, "TechIn Bank" chỉ ứng dụng ngân hàng sandbox.
+
 Tài liệu này chưa kèm mã. Gói việc cho từng lane Codex nằm ở mục 9 và ba tệp [vai/A-bank.md](vai/A-bank.md), [vai/B-bank.md](vai/B-bank.md), [vai/C-bank.md](vai/C-bank.md).
 
 ## 0. Ba quyết định cần trưởng nhóm chốt trước khi chạy

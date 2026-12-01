@@ -1,4 +1,4 @@
-// Nét vẽ riêng của Nhịp An; không dùng thư viện hoặc SVG dạng chuỗi HTML.
+// Nét vẽ riêng của TechIn Bank; không dùng thư viện hoặc SVG dạng chuỗi HTML.
 const paths = {
  back:'M15 5l-7 7 7 7M8 12h13', copy:'M8 8h12v13H8zM16 8V3H3v13h5',
  eye:'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zm10-3a3 3 0 1 0 0 6 3 3 0 0 0 0-6',

@@ -9,7 +9,7 @@ export function authForm(registering) {
   const fields = {
     username: field({ name: 'username', label: 'Tên đăng nhập', autocomplete: 'username', hint: '3–20 ký tự: a–z, 0–9 hoặc dấu gạch dưới.' }),
     ...(registering ? { displayName: field({ name: 'displayName', label: 'Tên hiển thị', hint: 'Tên hư cấu, 2–40 ký tự chữ và dấu cách.' }) } : {}),
-    password: field({ name: 'password', label: 'Mật khẩu', type: 'password', autocomplete: registering ? 'new-password' : 'current-password', hint: registering ? 'Ít nhất 10 ký tự, khác tên đăng nhập.' : 'Nhập mật khẩu tài khoản Nhịp An.' }),
+    password: field({ name: 'password', label: 'Mật khẩu', type: 'password', autocomplete: registering ? 'new-password' : 'current-password', hint: registering ? 'Ít nhất 10 ký tự, khác tên đăng nhập.' : 'Nhập mật khẩu tài khoản TechIn Bank.' }),
     ...(registering ? { pin: field({ name: 'pin', label: 'PIN 6 số', type: 'password', pin: true, autocomplete: 'new-password', hint: 'Nhập đúng 6 chữ số. Không dùng PIN thật.' }) } : {})
   };
   for (const item of Object.values(fields)) form.append(item.node);
