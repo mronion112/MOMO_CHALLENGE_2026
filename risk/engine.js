@@ -62,6 +62,19 @@ const RULES = [
   ['PASS_THROUGH', 40,
     f => f.payee.isNew === true && lt(f.sender.msSinceInbound, 30 * MIN) && ge(f.transfer.amount, 0.8 * f.sender.lastInboundAmount) && ge(f.sender.lastInboundAmount, 1000000),
     f => `Tiền vừa nhận ${mins(f.sender.msSinceInbound)} phút trước được chuyển tiếp gần hết cho người nhận mới.`],
+  // Crowd signal: other customers reported this account. One report is a hint, two are a pattern.
+  ['PAYEE_REPORTED', 20, f => f.payee.reports === 1,
+    () => 'Tài khoản nhận đã bị một khách hàng khác báo lừa đảo.'],
+  ['PAYEE_REPORTED_MANY', 60, f => ge(f.payee.reports, 2),
+    f => `Tài khoản nhận đã bị ${f.payee.reports} khách hàng khác báo lừa đảo.`],
+  // A loan taken and sent straight on to someone new is how a taken-over or coached account is emptied twice.
+  ['LOAN_THEN_OUT', 45,
+    f => f.payee.isNew === true && lt(f.sender.msSinceLoan, 60 * MIN) && ge(f.sender.lastLoanAmount, 1) && ge(f.transfer.amount, 0.5 * f.sender.lastLoanAmount),
+    f => `Khoản vay giải ngân ${mins(f.sender.msSinceLoan)} phút trước đang được chuyển cho người nhận mới.`],
+  // The only client-side rule: it can add evidence but 20 points alone never changes an outcome.
+  ['DICTATED_PAYEE', 20,
+    f => f.payee.isNew === true && f.passive.payeePasted === 0 && ge(f.passive.payeePauseCount, 3),
+    () => 'Số tài khoản người nhận mới được gõ ngắt quãng nhiều lần, giống khi đang nghe người khác đọc.'],
   ['PAYEE_FAN_IN', 40, f => ge(f.payee.distinctSenders24h, 5) && lt(f.payee.accountAgeMs, 7 * DAY),
     f => `Tài khoản nhận mới mở và đã nhận tiền từ ${f.payee.distinctSenders24h} người khác nhau trong 24 giờ.`],
   ['CREDENTIAL_CHANGE', 30,
@@ -103,7 +116,7 @@ const RULES = [
 ];
 export const RULE_CODES = Object.freeze(RULES.map(rule => rule[0]));
 
-const SECTIONS = ['transfer', 'payee', 'sender', 'velocity', 'session', 'telemetry'];
+const SECTIONS = ['transfer', 'payee', 'sender', 'velocity', 'session', 'telemetry', 'passive'];
 
 /**
  * @param facts    { transfer, payee, sender, velocity, session, telemetry } — see PHAT-HIEN-BAT-THUONG.md mục 3.3.
@@ -117,6 +130,8 @@ export function evaluateRisk(facts, features = null) {
     throw new TypeError('Invalid facts');
   }
   const f = Object.fromEntries(SECTIONS.map(name => [name, facts[name] && typeof facts[name] === 'object' ? facts[name] : {}]));
+  // Passive in-app measurements arrive with the behaviour features; facts.passive (tests) wins if given.
+  if (!facts.passive && features && features.passive && typeof features.passive === 'object') f.passive = features.passive;
   const amount = f.transfer.amount;
   const context = {
     newPayee: f.payee.isNew === true,

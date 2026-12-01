@@ -108,6 +108,24 @@ const spoof = run({ transfer: { amount: 2000000, msDraftToConfirm: 3000 }, payee
 assert.ok(codes(spoof).includes('TELEMETRY_MISMATCH'));
 assert.equal(spoof.action, 'step_up');
 
+// Reports from other customers: one is a hint, two ask the question on their own.
+assert.equal(run({ payee: { reports: 1 } }).action, 'continue');
+assert.equal(run({ payee: { reports: 2 } }).action, 'verify');
+// A fresh loan passed on to a new payee.
+const loanOut = run({ transfer: { amount: 9000000 }, payee: { isNew: true }, sender: { msSinceLoan: 10 * MIN, lastLoanAmount: 10000000 } });
+assert.ok(codes(loanOut).includes('LOAN_THEN_OUT'));
+assert.equal(loanOut.action, 'block');
+assert.ok(!codes(run({ transfer: { amount: 9000000 }, sender: { msSinceLoan: 10 * MIN, lastLoanAmount: 10000000 } })).includes('LOAN_THEN_OUT'));
+// Dictated account number: client-side, so it only ever adds evidence.
+const dictated = evaluateRisk(calm({ transfer: { amount: 2000000 }, payee: { isNew: true } }),
+  { reviewVisibleMs: 20000, editReturns: 0, hiddenCount: 0, hiddenMs: 0, passive: { payeeEntryMs: 30000, payeePauseCount: 4, payeePasted: 0, amountEntryMs: 3000 } });
+assert.deepEqual(codes(dictated), ['DICTATED_PAYEE']);
+assert.equal(dictated.action, 'continue');
+assert.equal(dictated.behavior.coverage, 'sufficient');
+const pasted = evaluateRisk(calm({ transfer: { amount: 2000000 }, payee: { isNew: true } }),
+  { reviewVisibleMs: 20000, editReturns: 0, hiddenCount: 0, hiddenMs: 0, passive: { payeeEntryMs: 200, payeePauseCount: 0, payeePasted: 1, amountEntryMs: 3000 } });
+assert.equal(pasted.score, 0);
+
 // Reasons are ordered strongest first and add up to the score.
 assert.equal(takeover.score, takeover.reasons.reduce((sum, reason) => sum + reason.points, 0));
 assert.ok(takeover.reasons.every((reason, i, all) => i === 0 || all[i - 1].points >= reason.points));
