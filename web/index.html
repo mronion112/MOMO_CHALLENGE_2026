@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#342438">
   <meta name="color-scheme" content="light">
-  <title>Nhịp An — Chuyển tiền, thêm một nhịp kiểm tra</title>
+  <title>TechIn Bank — Chuyển tiền, thêm một nhịp kiểm tra</title>
   <link rel="stylesheet" href="/style.css">
   <script src="/app.js" defer></script>
 </head>
@@ -48,7 +48,7 @@
   -->
   <a class="skip-link" href="#main">Đến nội dung chính</a>
   <header class="site-header">
-    <a class="brand" href="/" aria-label="Nhịp An — Trang chủ"><span class="brand-mark" aria-hidden="true">n<span>·</span></span><span>Nhịp An<small>Mỗi giao dịch, một nhịp an tâm</small></span></a>
+    <a class="brand" href="/" aria-label="TechIn Bank — Trang chủ"><span class="brand-mark" aria-hidden="true">T<span>·</span></span><span>TechIn Bank<small>Mỗi giao dịch, một nhịp an tâm</small></span></a>
     <nav class="workspace-switch" aria-label="Không gian làm việc">
       <button id="customer-workspace-button" type="button" aria-pressed="true" aria-controls="customer-workspace">Người chuyển tiền</button>
       <button id="analyst-workspace-button" type="button" aria-pressed="false" aria-controls="analyst-workspace">Bàn chuyên viên</button>
@@ -110,7 +110,7 @@
           <section id="transfer-result" class="surface result-card" aria-labelledby="result-heading" hidden><p class="eyebrow">TRẠNG THÁI GIAO DỊCH</p><span id="transfer-status" class="status" data-status="pending">Chờ xác nhận</span><h2 id="result-heading" tabindex="-1">Đang kiểm tra trạng thái</h2><p id="result-description">Kết quả sẽ được cập nhật từ hệ thống.</p><dl class="detail-list"><div><dt>Mã ca</dt><dd id="result-case-id">Chưa có dữ liệu</dd></div><div><dt>Số dư thử sau giao dịch</dt><dd id="result-balance">Chưa có dữ liệu</dd></div></dl><div class="action-stack"><button id="resume-transfer" class="button button-primary" type="button" hidden>Tiếp tục theo chính sách</button><button id="stop-transfer" class="button button-secondary" type="button">Dừng giao dịch này</button><button id="new-transfer" class="button button-text" type="button">Tạo giao dịch thử mới</button></div></section>
         </div>
 
-        <aside class="support-column" aria-label="Thông tin hỗ trợ"><section class="editorial-card"><span class="small-flower" aria-hidden="true">✳</span><p class="eyebrow">QUYỀN QUYẾT ĐỊNH Ở BẠN</p><h2>Một cuộc gọi.<br>Một lần kiểm tra.</h2><p>Nếu thấy vội hoặc chưa chắc, hãy dừng và liên hệ người nhận qua số bạn đã biết.</p><div class="editorial-divider"></div><p class="small-copy">Nhịp An hỗ trợ xem lại giao dịch. Sản phẩm không biết bạn đang mở ứng dụng nào và không kết luận người nhận lừa đảo.</p></section>
+        <aside class="support-column" aria-label="Thông tin hỗ trợ"><section class="editorial-card"><span class="small-flower" aria-hidden="true">✳</span><p class="eyebrow">QUYỀN QUYẾT ĐỊNH Ở BẠN</p><h2>Một cuộc gọi.<br>Một lần kiểm tra.</h2><p>Nếu thấy vội hoặc chưa chắc, hãy dừng và liên hệ người nhận qua số bạn đã biết.</p><div class="editorial-divider"></div><p class="small-copy">TechIn Bank hỗ trợ xem lại giao dịch. Sản phẩm không biết bạn đang mở ứng dụng nào và không kết luận người nhận lừa đảo.</p></section>
           <details class="signal-details" id="signal-details"><summary>Phiên thử ghi nhận những gì?</summary><p id="signal-collection-description">Chỉ đo khi bạn đồng ý. Ví đếm thời gian ở bước nhập số tiền và bước xem lại, số lần dừng từ 5 đến 60 giây giữa hai thao tác, số lần quay lại sửa, số lần và thời gian trang bị ẩn. Số đo không được khôi phục sau khi tải lại trang.</p><dl class="signal-grid"><div><dt>Xem lại · đang hiển thị</dt><dd id="signal-visible-time">Không đo</dd></div><div><dt>Xem lại · trang bị ẩn</dt><dd id="signal-hidden-time">Không đo</dd></div><div><dt>Số lần trang bị ẩn</dt><dd id="signal-hidden-count">Không đo</dd></div><div><dt>Quay lại sửa</dt><dd id="signal-edit-returns">Không đo</dd></div><div><dt>Bước nhập tiền · thời gian / lần dừng</dt><dd id="signal-amount-phase">Không đo</dd></div><div><dt>Bước xem lại · thời gian / lần dừng</dt><dd id="signal-review-phase">Không đo</dd></div></dl></details>
         </aside>
       </div>
@@ -128,7 +128,7 @@
         <form id="false-positive-form" class="feedback-form"><div class="field"><label for="review-label">Nhãn đánh giá của chuyên viên</label><select id="review-label" required><option value="">Chọn nhãn</option><option value="checked">Đã đối chiếu</option><option value="follow_up">Cần theo dõi</option><option value="false_alarm">Cảnh báo nhầm</option></select><p class="field-hint">Nhãn là ý kiến ban đầu của chuyên viên, chưa phải kết quả đã xác minh.</p></div><div class="form-actions"><p id="feedback-status" role="status" class="field-hint">Chưa ghi nhận đánh giá.</p><button id="record-false-positive" type="submit" class="button button-primary">Lưu nhãn đánh giá</button></div></form>
       </section>
     </section>
-    <footer class="site-footer"><span class="footer-brand">Nhịp An</span><p>Chủ động kiểm tra. Tự tin quyết định.</p><span id="build-version">Bản thử nghiệm · Phiên bản chưa tải</span></footer>
+    <footer class="site-footer"><span class="footer-brand">TechIn Bank</span><p>Chủ động kiểm tra. Tự tin quyết định.</p><span id="build-version">Bản thử nghiệm · Phiên bản chưa tải</span></footer>
   </main>
   <template id="case-row-template"><tr><td><span class="case-code" data-field="case-id"></span><small class="source-label" data-field="source"></small></td><td data-field="recipient"></td><td class="numeric" data-field="amount"></td><td><span class="status" data-field="status"></span></td><td data-field="previous-action"></td><td><button type="button" class="button button-text" data-action="open-case">Xem ca <span aria-hidden="true">↗</span></button></td></tr></template>
 </body>

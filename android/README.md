@@ -1,16 +1,16 @@
-# Nhịp An Android · bàn giao tích hợp ngày 30/11/2026
+# TechIn Bank Android · bàn giao tích hợp ngày 30/11/2026
 
 Anh em làm phần mô phỏng có thể dùng ngay package `vn.nhipan.trial`, Activity `.WalletActivity` và [schema v1](../contracts/android-journey-v1.json). Ví khởi tạo 20 triệu đồng thử. Mọi xử lý Android diễn ra trên thiết bị. [Ví web và bàn chuyên viên](https://nhip-an-bgk.minh-nguyen-5105.chatgpt.site) là đường dùng thử trực tuyến cho giám khảo. Giao dịch tạo trên Android hiện chỉ có trong phiên Android.
 
 ## Handoff cho người tích hợp
 
-1. Tải [APK thử 0.2.0](https://github.com/giaminhh041223/nhip-an-android-downloads/releases/download/v0.2.0/Nhip-An-0.2.0.apk) và cài trên Android từ API 23 hoặc mở thư mục `android/` bằng Android Studio và chạy app. Trên emulator trống có thể dùng `adb install -r app-debug.apk`. Khởi động bằng biểu tượng Nhịp An hoặc `adb shell am start -n vn.nhipan.trial/.WalletActivity`.
+1. Tải [APK thử 0.2.0](https://github.com/giaminhh041223/nhip-an-android-downloads/releases/download/v0.2.0/Nhip-An-0.2.0.apk) và cài trên Android từ API 23 hoặc mở thư mục `android/` bằng Android Studio và chạy app. Trên emulator trống có thể dùng `adb install -r app-debug.apk`. Khởi động bằng biểu tượng TechIn Bank hoặc `adb shell am start -n vn.nhipan.trial/.WalletActivity`.
 2. Đi theo sáu bước trong bảng. Mỗi ID có tiền tố `vn.nhipan.trial:id/`. Schema chỉ rõ nút, ô nhập, màn kết thúc và lựa chọn khi được hỏi thêm. Tên tiếng Việt dùng để người thử đối chiếu.
 3. Ví dùng QR học phí đóng gói sẵn và một nút xác thực mô phỏng. Không cần tài khoản, camera, sinh trắc học hay thông tin ngân hàng. Mỗi lượt mới mặc định tắt đo thao tác.
 
 | Màn hình | ID thao tác chính |
 |---|---|
-| Ví Nhịp An | `open_wallet` |
+| Ví TechIn Bank | `open_wallet` |
 | Chuyển tiền | `choose_transfer` |
 | Nhận diện mã QR | `use_sample_qr` |
 | Nhập số tiền | `amount`, `review_amount` |

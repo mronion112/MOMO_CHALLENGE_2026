@@ -1,4 +1,4 @@
-"""Exercise the Nhịp An trial APK on its designated QA emulator using native IDs."""
+"""Exercise the TechIn Bank trial APK on its designated QA emulator using native IDs."""
 import argparse
 import json
 import re
@@ -40,8 +40,8 @@ def adb(*parts):
 
 def snapshot():
     for _ in range(3):
-        adb("shell", "uiautomator", "dump", "/data/local/tmp/nhipan-qa.xml")
-        xml = adb("shell", "cat", "/data/local/tmp/nhipan-qa.xml")
+        adb("shell", "uiautomator", "dump", "/data/local/tmp/techin-qa.xml")
+        xml = adb("shell", "cat", "/data/local/tmp/techin-qa.xml")
         try:
             root = ET.fromstring(xml)
         except ET.ParseError:

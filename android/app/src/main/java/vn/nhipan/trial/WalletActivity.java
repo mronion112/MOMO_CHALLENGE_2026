@@ -19,7 +19,7 @@ import java.util.Scanner;
 
 public final class WalletActivity extends Activity {
     private static final int INK = 0xff123d38, GREEN = 0xff126454, BG = 0xfff6faf8;
-    private static final String[] TITLES = {"Ví Nhịp An", "Chuyển tiền", "Nhận diện mã QR", "Nhập số tiền", "Xác thực thử", "Xem lại giao dịch"};
+    private static final String[] TITLES = {"Ví TechIn Bank", "Chuyển tiền", "Nhận diện mã QR", "Nhập số tiền", "Xác thực thử", "Xem lại giao dịch"};
     private static final Locale VI = Locale.forLanguageTag("vi-VN");
     private Journey flow;
     private Journey.Reference reference;

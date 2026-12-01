@@ -5,7 +5,7 @@ Bạn là lane business-03, làm ở `role/web`. Đọc [NGAN-HANG-SO.md](../NGA
 **Sở hữu.** `web/`, `e2e/`, `submission/`. Hợp đồng API do A giữ ở `contracts/v2.md`. Khi API chưa có, dựng màn hình trên phản hồi mẫu lấy đúng từ hợp đồng; khi ghép bản trực tuyến, mọi quyết định và số dư đến từ máy chủ.
 
 **Năm điều không được làm.**
-- Không sao chép bố cục, màu, biểu tượng, tên sản phẩm hay câu chữ của ngân hàng thật nào. Thương hiệu là Nhịp An, bảng màu mận – xanh ngọc – kem hiện có, nhãn "SANDBOX · tiền mô phỏng" ở mọi màn.
+- Không sao chép bố cục, màu, biểu tượng, tên sản phẩm hay câu chữ của ngân hàng thật nào. Thương hiệu là TechIn Bank, bảng màu xanh chàm trên nền xám lạnh, nhãn "SANDBOX · tiền mô phỏng" ở mọi màn.
 - Không dùng Georgia. Giữ ngăn xếp phông hiện tại trong `web/style.css`.
 - Không gán dữ liệu người dùng bằng `innerHTML`. Tên hiển thị của người khác giờ xuất hiện trên màn của bạn; chỉ dùng `textContent`.
 - Không tải tài sản ngoài. Trang chạy dưới CSP `default-src 'self'`.

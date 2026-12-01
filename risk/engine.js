@@ -19,7 +19,7 @@ export const ENGINE_VERSION = 'risk-engine-v1';
 const MIN = 60000;
 const DAY = 86400000;
 // Action ladder, strictest first. step_up = ask for the simulated OTP even when the
-// plain rule would not; verify = Nhịp An question; hold = stop for review, money stays;
+// plain rule would not; verify = TechIn Bank question; hold = stop for review, money stays;
 // block = stop and restrict outgoing transfers for a cooling-off period.
 export const LADDER = Object.freeze([[120, 'block'], [90, 'hold'], [60, 'verify'], [30, 'step_up'], [0, 'continue']]);
 

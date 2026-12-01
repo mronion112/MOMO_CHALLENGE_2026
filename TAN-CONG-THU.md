@@ -1,4 +1,4 @@
-# Nhịp An · Hướng dẫn buổi tấn công thử
+# TechIn Bank · Hướng dẫn buổi tấn công thử
 
 Dành cho các thành viên sẽ đóng vai người tấn công. Mục tiêu của buổi này là tìm chỗ hệ thống **chặn sai** (làm phiền người dùng thường) và **không chặn được** (để tiền thử đi mất), rồi ghi lại đủ để sửa.
 
@@ -62,7 +62,7 @@ Những hướng **chưa** có kịch bản, đáng thử trước:
 4b. **Vượt ranh giới vai.** Khách hàng gọi `/v2/console/*`, `?scope=all`; đăng ký tên chuyên viên không có mã mời; chuyên viên gọi đường giao dịch.
 4c. **Các dịch vụ mới.** Vay rồi rút, trả nợ quá dư nợ, hóa đơn với mã lạ, báo lừa đảo hàng loạt để hại một tài khoản vô can, mở Khóa khẩn cấp không có mật khẩu.
 5. **Khóa người khác.** Sai mật khẩu 5 lần khóa một tên 15 phút. Khóa được bao nhiêu người, trong bao lâu?
-6. **Cookie thiết bị.** "Thiết bị lạ" dựa vào cookie `nhip_an_device`. Xóa, sao chép hoặc giả cookie này thì sao?
+6. **Cookie thiết bị.** "Thiết bị lạ" dựa vào cookie `techin_device`. Xóa, sao chép hoặc giả cookie này thì sao?
 7. **Tranh chấp và gửi lại.** Hai phiên của cùng một người, hai xác nhận cùng lúc, dùng lại `Idempotency-Key`, dùng OTP của lệnh này cho lệnh khác.
 8. **Đọc dữ liệu người khác.** Thay mã lệnh, mã tài khoản, mã ca, mã thông báo của người khác vào mọi đường dẫn.
 9. **Làm phiền người dùng thường.** Tìm chuỗi thao tác hoàn toàn hợp lệ mà bị `hold` hoặc `block`. Đây là lỗi nặng ngang với để lọt.

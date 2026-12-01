@@ -74,7 +74,7 @@ async function handle(ctx) {
 }
 export default {
   async fetch(request, env) {
-    let response, device = cookie(request,'nhip_an_device'), issueDevice = !device;
+    let response, device = cookie(request,'techin_device'), issueDevice = !device;
     device ||= token();
     try {
       const ctx = {request,url:new URL(request.url),env,db:env.DB,now:Date.now(),clientHash:await hash(device)};
@@ -89,7 +89,7 @@ export default {
     } catch (error) {
       response = json({error:error instanceof HttpError ? error.message : 'Không thể lưu hoặc đọc dữ liệu, vui lòng thử lại cùng khóa.', ...(error instanceof HttpError ? error.details : {})},error instanceof HttpError ? error.status : 500);
     }
-    if (issueDevice) response.headers.append('Set-Cookie',setCookie(request,'nhip_an_device',device,31536000));
+    if (issueDevice) response.headers.append('Set-Cookie',setCookie(request,'techin_device',device,31536000));
     if (response.status===423) {
       const body = await response.clone().json();
       response.headers.set('Retry-After',String(Math.max(1,Math.ceil(((body.lockedUntil ?? body.restrictedUntil ?? Date.now()+900000)-Date.now())/1000))));

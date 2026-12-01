@@ -1,6 +1,6 @@
 # Vai A — Kỹ sư nền tảng kiêm người tích hợp
 
-Bạn phụ trách API đánh giá phiên thanh toán, sổ cái thử, lưu ca, triển khai và bản phát hành Nhịp An. Đọc `KE-HOACH.md` và `CHAY-3-CLI.md` trong repo. Làm ở nhánh `main`. B phụ trách mô hình. C phụ trách giao diện. Bạn là đầu mối duy nhất cho schema và build gốc.
+Bạn phụ trách API đánh giá phiên thanh toán, sổ cái thử, lưu ca, triển khai và bản phát hành TechIn Bank. Đọc `KE-HOACH.md` và `CHAY-3-CLI.md` trong repo. Làm ở nhánh `main`. B phụ trách mô hình. C phụ trách giao diện. Bạn là đầu mối duy nhất cho schema và build gốc.
 
 **Bắt đầu ngay.** Kiểm tra hiện trạng repo. Trong 35 phút đầu, tạo `contracts/`, schema đầu vào/đầu ra theo kế hoạch, response khi thiếu dữ liệu, fixture trực tiếp cho B/C, script build tối thiểu và commit. Nêu ngay hash và tên hàm cho trưởng nhóm. Sau đó dựng một endpoint có thể gọi từ máy khác bằng tài khoản hosting đội cấp. Nếu hosting chưa sẵn, tiếp tục phần API, D1, test cục bộ và báo quyền cụ thể đang thiếu.
 

@@ -44,8 +44,8 @@ try {
     }
     const pin='285193';
     const profile=await call('auth/register',{username:'http_'+crypto.randomUUID().slice(0,8),displayName:'Mây Thử',password:'mat-khau-kiem-thu-http',pin},201);
-    assert.match(jar.get('nhip_an_session'),/^[a-f0-9]{64}$/);
-    assert.match(jar.get('nhip_an_device'),/^[a-f0-9]{64}$/);
+    assert.match(jar.get('techin_session'),/^[a-f0-9]{64}$/);
+    assert.match(jar.get('techin_device'),/^[a-f0-9]{64}$/);
     const toNumber=(await call('sandbox/directory')).accounts.find(a=>a.category==='relative').number;
     const draft=await call('transfers',{fromAccountId:profile.account.id,toNumber,amount:1000,note:'HTTP thật'},201);
     assert.equal(draft.requirements.otp,true);
@@ -57,7 +57,7 @@ try {
     assert.equal((await call('me')).accounts[0].balance,19999000);
     await call('topups',{accountId:profile.account.id,amount:1},403,{Origin:'https://evil.example'});
     await call('auth/logout',{});
-    assert.equal(jar.has('nhip_an_session'),false);
+    assert.equal(jar.has('techin_session'),false);
     await call('me',undefined,401);
     console.log(`PASS HTTP ${hostname}: assets/Content-Type/CSP, hai cookie, OTP completed, logout/401, Origin/403`);
   }

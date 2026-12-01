@@ -1,4 +1,4 @@
-# Nhịp An
+# TechIn Bank
 
 [Mở ví thử và bàn chuyên viên](https://nhip-an-bgk.minh-nguyen-5105.chatgpt.site)
 

@@ -3,7 +3,7 @@ import worker from '../dist/server/index.js';
 import { localDb } from './local-db.mjs';
 
 const env = { DB: localDb() };
-const url = 'https://nhipan.test';
+const url = 'https://techin.test';
 function guest() {
   let cookie = '';
   return async (path, body, key = crypto.randomUUID(), expected) => {

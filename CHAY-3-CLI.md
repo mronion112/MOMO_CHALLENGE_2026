@@ -1,4 +1,4 @@
-# Vận hành ba phiên Codex CLI cho Nhịp An
+# Vận hành ba phiên Codex CLI cho TechIn Bank
 
 Mở một terminal cho mỗi vai. **A** làm chủ hợp đồng, backend, tích hợp và bản phát hành. **B** xây mô hình, dữ liệu và phép đo. **C** làm giao diện người gửi, bàn xử lý ca và bằng chứng trải nghiệm. Cả ba đọc [kế hoạch sản phẩm](KE-HOACH.md). Trưởng nhóm quyết định phạm vi, giữ tập kiểm tra mù, làm việc với người thử, duyệt quyền triển khai và nộp bài.
 

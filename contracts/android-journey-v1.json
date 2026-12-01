@@ -4,7 +4,7 @@
   "activity": ".WalletActivity",
   "selectorPrefix": "vn.nhipan.trial:id/",
   "steps": [
-    {"step":"menu","title":"Ví Nhịp An","next":"open_wallet","optional":["consent"]},
+    {"step":"menu","title":"Ví TechIn Bank","next":"open_wallet","optional":["consent"]},
     {"step":"transfer","title":"Chuyển tiền","next":"choose_transfer"},
     {"step":"qr","title":"Nhận diện mã QR","next":"use_sample_qr","fixture":"nhipan:trial:tuition:0000000202"},
     {"step":"amount","title":"Nhập số tiền","input":"amount","next":"review_amount"},

@@ -1,6 +1,6 @@
-# Nhịp An · Ngân hàng số Sandbox — kế hoạch tổng thể
+# TechIn Bank · Ngân hàng số Sandbox — kế hoạch tổng thể
 
-Soạn 23:50 ngày 30/11/2026, nối tiếp [NANG-CAP.md](NANG-CAP.md). Mục tiêu: biến ví thử một màn hình thành một ứng dụng ngân hàng số mô phỏng đầy đủ (đăng ký, đăng nhập, tài khoản, chuyển tiền nội bộ, sao kê, danh bạ, nạp tiền thử, thông báo), để bước hỏi thêm của Nhịp An diễn ra trong một bối cảnh trông và chạy như thật.
+Soạn 23:50 ngày 30/11/2026, nối tiếp [NANG-CAP.md](NANG-CAP.md). Mục tiêu: biến ví thử một màn hình thành một ứng dụng ngân hàng số mô phỏng đầy đủ (đăng ký, đăng nhập, tài khoản, chuyển tiền nội bộ, sao kê, danh bạ, nạp tiền thử, thông báo), để bước hỏi thêm của TechIn Bank diễn ra trong một bối cảnh trông và chạy như thật.
 
 > **Trạng thái 01:00 ngày 01/12.** Các gói A0–A7, A9 (phần kiểm thử), B1–B3, C0–C6 đã xong và nằm trên `main` (commit `54bdfb6`). Chưa làm: A8 (triển khai), B4 (thí điểm người thật), B5, C7 (kịch bản CDP và ảnh), bốn tệp nộp.
 >
@@ -10,13 +10,13 @@ Soạn 23:50 ngày 30/11/2026, nối tiếp [NANG-CAP.md](NANG-CAP.md). Mục ti
 > - **Khác kế hoạch:** ứng dụng ngân hàng ở `/bank.html` trong cùng bản dựng với ví v1 ở `/`, nên không cần URL mới; thêm lớp phát hiện bất thường ([PHAT-HIEN-BAT-THUONG.md](PHAT-HIEN-BAT-THUONG.md)) và hướng dẫn tấn công thử ([TAN-CONG-THU.md](TAN-CONG-THU.md)); thêm migration `0002_expiry.sql` để dọn khách hết hạn.
 > - **Để triển khai cần:** áp migration `0001` và `0002` trên D1; đặt `BANK_SECRET` (ít nhất 32 ký tự ngẫu nhiên, giữ nguyên suốt vòng đời DB) và `ANALYST_USERS`; đăng ký tên chuyên viên trước khi công khai URL; chạy `node scripts/redteam.mjs --url <địa chỉ>`.
 
-> **Tên và giao diện, cập nhật 01/12.** Ứng dụng ngân hàng ở `/bank.html` mang tên **TechIn Bank** với hệ thiết kế riêng (xanh chàm trên nền xám lạnh, thẻ tài khoản có họa tiết đường vân kiểu in bảo an, biểu trưng hai vạch "một nhịp dừng"). Không dùng tài sản hay bố cục của ngân hàng thật. Tên Nhịp An còn lại ở ví v1 (`/`), tên dự án, tên cookie và tài liệu; trong tài liệu này "Nhịp An" chỉ dự án, "TechIn Bank" chỉ ứng dụng ngân hàng sandbox.
+> **Tên và giao diện, cập nhật 01/12.** Ứng dụng ngân hàng ở `/bank.html` mang tên **TechIn Bank** với hệ thiết kế riêng (xanh chàm trên nền xám lạnh, thẻ tài khoản có họa tiết đường vân kiểu in bảo an, biểu trưng hai vạch "một nhịp dừng"). Không dùng tài sản hay bố cục của ngân hàng thật. Từ 01/12 cả dự án dùng một tên **TechIn Bank**: ví v1 (`/`), tài liệu, tên gói và tên cookie đều đã đổi. Tên cũ chỉ còn ở ba chỗ không đổi được mà không làm hỏng thứ đang chạy: địa chỉ bản dự phòng `nhip-an-bgk`, đường tải APK 0.2.0 và mã gói Android `vn.nhipan.trial`.
 
 Tài liệu này chưa kèm mã. Gói việc cho từng lane Codex nằm ở mục 9 và ba tệp [vai/A-bank.md](vai/A-bank.md), [vai/B-bank.md](vai/B-bank.md), [vai/C-bank.md](vai/C-bank.md).
 
 ## 0. Ba quyết định cần trưởng nhóm chốt trước khi chạy
 
-1. **Thương hiệu.** Giữ tên **Nhịp An** và bảng màu mận – xanh ngọc – kem hiện có, thêm nhãn cố định "SANDBOX · tiền mô phỏng". Giao diện đi theo quy ước chung của ứng dụng tài chính (thẻ tài khoản, thanh điều hướng dưới, luồng chuyển tiền nhiều bước) nhưng **không sao chép** bố cục, màu, biểu tượng, tên sản phẩm hay câu chữ của Techcombank, MB hay ngân hàng nào khác. Lý do: thể lệ yêu cầu khai báo tài sản có sẵn, và một bản nhái thương hiệu ngân hàng thật là rủi ro pháp lý lẫn rủi ro bị hiểu là công cụ giả mạo.
+1. **Thương hiệu.** Tên **TechIn Bank**, bảng màu xanh chàm trên nền xám lạnh, thêm nhãn cố định "SANDBOX · tiền mô phỏng". Giao diện đi theo quy ước chung của ứng dụng tài chính (thẻ tài khoản, thanh điều hướng dưới, luồng chuyển tiền nhiều bước) nhưng **không sao chép** bố cục, màu, biểu tượng, tên sản phẩm hay câu chữ của Techcombank, MB hay ngân hàng nào khác. Lý do: thể lệ yêu cầu khai báo tài sản có sẵn, và một bản nhái thương hiệu ngân hàng thật là rủi ro pháp lý lẫn rủi ro bị hiểu là công cụ giả mạo.
 2. **Bản đang công khai là phương án dự phòng.** Ngân hàng số được triển khai ở **một URL mới**. URL `nhip-an-bgk` hiện tại giữ nguyên cho đến khi bản mới qua cổng G2 (mục 8). Không qua cổng thì nộp bản cũ đã sửa theo NANG-CAP.
 3. **Lịch.** Hạn chính thức là 23:59:59 ngày 03/12. Đề nghị dời mốc khóa tính năng từ 20:00 ngày 01/12 sang **12:00 ngày 02/12** cho riêng nhánh ngân hàng, quay video chiều 02/12, nộp trước 12:00 ngày 03/12. Đây là thay đổi lịch của đội, cần trưởng nhóm đồng ý.
 
@@ -28,7 +28,7 @@ Tài liệu này chưa kèm mã. Gói việc cho từng lane Codex nằm ở m�
 |---|---|---|
 | Xác thực | Đăng ký, đăng nhập, "dùng thử ngay" không cần tài khoản, đăng xuất, đăng xuất mọi thiết bị, đổi mật khẩu, đổi PIN, khóa tạm khi sai nhiều lần | Khôi phục mật khẩu, gắn thiết bị, sinh trắc mô phỏng, xác thực hai lớp khi đăng nhập |
 | Tài khoản | Một tài khoản thanh toán mỗi người, số tài khoản có số kiểm tra, ẩn/hiện số dư | Nhiều tài khoản, ngăn tiết kiệm, đóng tài khoản |
-| Chuyển tiền | Nội bộ giữa các tài khoản sandbox theo số tài khoản, tra tên người nhận, PIN mỗi lệnh, OTP mô phỏng theo luật, bước hỏi thêm của Nhịp An, hạn mức ngày | Chuyển theo lịch, QR, hóa đơn, liên ngân hàng mô phỏng |
+| Chuyển tiền | Nội bộ giữa các tài khoản sandbox theo số tài khoản, tra tên người nhận, PIN mỗi lệnh, OTP mô phỏng theo luật, bước hỏi thêm của TechIn Bank, hạn mức ngày | Chuyển theo lịch, QR, hóa đơn, liên ngân hàng mô phỏng |
 | Sổ sách | Sổ cái kép, lịch sử biến động, sao kê có lọc và tìm kiếm | Xuất PDF, đối soát cuối ngày |
 | Tiện ích | Danh bạ thụ hưởng, nạp tiền thử, thông báo biến động số dư | Thông báo đẩy, PWA |
 | Vận hành | Bàn chuyên viên trên dữ liệu mới, dòng thời gian từng ca, câu trả lời của người gửi được lưu | Vai chuyên viên xem liên người dùng, phân quyền, SLA |
@@ -174,7 +174,7 @@ Hết hạn sau 15 phút không hoạt động và tối đa 12 giờ; khách t�
 ### 6.4 Xác nhận giao dịch
 
 ```
-tạo lệnh ──► xem lại ──► nhập PIN ──► [OTP mô phỏng nếu luật yêu cầu] ──► Nhịp An đánh giá
+tạo lệnh ──► xem lại ──► nhập PIN ──► [OTP mô phỏng nếu luật yêu cầu] ──► TechIn Bank đánh giá
                                                                             │
                                     hoàn tất ◄── tiếp tục ◄── người gửi trả lời ◄── hỏi thêm
                                                                             └──► dừng để kiểm tra

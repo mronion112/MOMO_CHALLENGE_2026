@@ -6,7 +6,7 @@
   const statusNames = { draft: 'Bản nháp', verify: 'Cần xác minh', held: 'Đã dừng để kiểm tra', cancelled: 'Đã hủy', completed: 'Đã hoàn tất' };
   const recipientNames = { friend: 'Người thân', tuition: 'Học phí', new: 'Người nhận mới' };
   const finalStates = new Set(['held', 'cancelled', 'completed']);
-  const storageKey = 'nhip-an-recovery-v1';
+  const storageKey = 'techin-recovery-v1';
   const state = { workspace: null, balance: null, transfer: null, snapshot: null, recipient: 'new', pending: null, busy: false, uncertain: false, cases: [], selected: null, screen: 'entry', analyst: false, editing: false, restore: null, answeredNo: false };
   let storageOK = true;
   let pollTimer;

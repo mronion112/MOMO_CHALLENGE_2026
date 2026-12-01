@@ -1,6 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <application android:theme="@android:style/Theme.Material.Light.NoActionBar"
-        android:label="Nhịp An · Ví thử" android:allowBackup="false">
+        android:label="TechIn Bank · Ví thử" android:allowBackup="false">
         <activity android:name=".WalletActivity" android:exported="true" android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>

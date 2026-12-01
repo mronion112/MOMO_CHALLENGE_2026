@@ -29,7 +29,7 @@ import { explain } from '../risk/index.js';
 
 const DAY = 86400000;
 const START_BALANCE = 20000000;
-const COOKIE = 'nhip_an_guest';
+const COOKIE = 'techin_guest';
 const RECIPIENTS = ['friend', 'tuition', 'new'];
 const REVIEWS = ['checked', 'follow_up', 'false_alarm'];
 const statement = (db, sql, args = []) => db.prepare(sql).bind(...args);

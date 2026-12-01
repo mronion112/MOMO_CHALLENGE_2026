@@ -1,4 +1,4 @@
-# Nhịp An · Phản biện và phương án nâng cấp
+# TechIn Bank · Phản biện và phương án nâng cấp
 
 Bản soạn đêm 30/11/2026 trên commit `0cd3970`, trả lời hồ sơ review gửi Fable (`output/pdf/Nhip-An-ho-so-review-Fable.pdf`, chưa nằm trong git). Tài liệu gồm ba phần: hiện trạng, năm phát hiện xếp theo mức ảnh hưởng, và phương án nâng cấp chia hai chặng — trước hạn nộp và sau cuộc thi để đạt mức sản phẩm thị trường.
 
@@ -122,7 +122,7 @@ Chặng này bắt đầu sau khi nộp. Từ 03/12 đến 11/12 thể lệ yêu
 
 ### 4.1 Khoảng cách so với thị trường
 
-| Trụ | Nhịp An hôm nay | Sản phẩm thị trường đang có | Khoảng cách |
+| Trụ | TechIn Bank hôm nay | Sản phẩm thị trường đang có | Khoảng cách |
 |---|---|---|---|
 | **A. Tín hiệu** | 4 số đo trong màn xem lại; "người nhận mới" suy từ nút người dùng chọn | Rủi ro phía người nhận (SIMO, đối chiếu tên chủ tài khoản — Vietcombank, BIDV, TPBank, Agribank, VIB đã hiển thị cảnh báo); cuộc gọi đang diễn ra (Revolut, Monzo, BioCatch Scams360); công cụ điều khiển từ xa; thiết bị mới; lịch sử của chính người dùng | Lớn nhất. Tín hiệu mạnh nhất về lừa đảo nằm ở người nhận và cuộc gọi, không nằm ở nhịp bấm |
 | **B. Mô hình** | k-NN một lớp trên 12 dòng tự tạo; ngưỡng cố định | Mô hình có giám sát kết hợp hành vi + giao dịch + thiết bị; hồ sơ riêng từng khách (Featurespace); nhãn chuyên viên quay lại huấn luyện; chạy bóng và thử lại trên lịch sử trước khi bật (Adyen) | Chưa có dữ liệu, chưa có vòng học |
@@ -132,7 +132,7 @@ Chặng này bắt đầu sau khi nộp. Từ 03/12 đến 11/12 thể lệ yêu
 | **F. Bằng chứng** | Kiểm thử kỹ thuật; 0 người | Precision@K trên hàng chờ, tỷ lệ cảnh báo trên 1.000 lệnh, tỷ lệ lệnh hợp lệ bị bỏ dở, A/B có đối chứng | Chưa có số nào |
 | **G. Tuân thủ** | Đồng ý mặc định tắt, chỉ gửi số tổng hợp, hết hạn 24 giờ | Thông tư 50/2024 Điều 15 (tiêu chí cảnh báo giao dịch bất thường), Quyết định 2345 (sinh trắc từ 10 triệu), Luật Bảo vệ dữ liệu cá nhân 91/2025 và Nghị định 356/2025 (đồng ý, hồ sơ đánh giá tác động) | Thiết kế tối thiểu dữ liệu là lợi thế; thiếu hồ sơ |
 
-Số liệu tham chiếu công khai tìm được: SIMO đến 23/3/2026 có 149 đơn vị kết nối, 3,5 triệu cảnh báo, hơn 1,1 triệu giao dịch tạm dừng hoặc hủy ([VnEconomy](https://vneconomy.vn/canh-bao-gian-lan-thoi-gian-thuc-chan-hon-11-trieu-giao-dich-nghi-lua-dao.htm)). BioCatch tự công bố tỷ lệ cảnh báo 1% ([thông cáo](https://www.biocatch.com/press-release/biocatch-delivers-scams360)); đây là số của nhà cung cấp, chưa kiểm chứng độc lập. Không tìm thấy sản phẩm Việt Nam nào có bảng hỏi mục đích, thời gian chờ hay nhận biết cuộc gọi — đây là khoảng trống Nhịp An có thể nhắm tới.
+Số liệu tham chiếu công khai tìm được: SIMO đến 23/3/2026 có 149 đơn vị kết nối, 3,5 triệu cảnh báo, hơn 1,1 triệu giao dịch tạm dừng hoặc hủy ([VnEconomy](https://vneconomy.vn/canh-bao-gian-lan-thoi-gian-thuc-chan-hon-11-trieu-giao-dich-nghi-lua-dao.htm)). BioCatch tự công bố tỷ lệ cảnh báo 1% ([thông cáo](https://www.biocatch.com/press-release/biocatch-delivers-scams360)); đây là số của nhà cung cấp, chưa kiểm chứng độc lập. Không tìm thấy sản phẩm Việt Nam nào có bảng hỏi mục đích, thời gian chờ hay nhận biết cuộc gọi — đây là khoảng trống TechIn Bank có thể nhắm tới.
 
 Lưu ý nguồn: phần đối chiếu thị trường và pháp lý ở bảng trên lấy từ một lượt khảo sát nhanh, nhiều mục qua nguồn thứ cấp (báo chí, tóm tắt luật). Trước khi đưa bất kỳ số hay điều khoản nào lên slide, đối chiếu lại với văn bản gốc.
 
@@ -148,7 +148,7 @@ Lưu ý nguồn: phần đối chiếu thị trường và pháp lý ở bảng 
 
 **Chặng 2 · Chạy bóng với một đối tác (8–12 tuần).** Mục tiêu: có số đo trên giao dịch thật mà không can thiệp vào tiền.
 
-- Nhịp An chấm song song chính sách sẵn có của đối tác; chuyên viên gán nhãn những ca hai bên bất đồng. Cơ chế "phase chỉ quan sát" hiện có chính là mầm của khung chạy bóng — tổng quát hóa thành "chính sách thử thách" bất kỳ.
+- TechIn Bank chấm song song chính sách sẵn có của đối tác; chuyên viên gán nhãn những ca hai bên bất đồng. Cơ chế "phase chỉ quan sát" hiện có chính là mầm của khung chạy bóng — tổng quát hóa thành "chính sách thử thách" bất kỳ.
 - Thay k-NN một lớp bằng mô hình có giám sát (cây tăng cường) trên ngữ cảnh + hành vi + người nhận, có hiệu chỉnh xác suất. Giữ k-NN làm lớp giải thích "phiên giống nhất".
 - Báo cáo cố định hằng tuần: cảnh báo trên 1.000 lệnh đủ điều kiện, precision@K với K bằng số ca chuyên viên duyệt được mỗi ngày, số lệnh hợp lệ bị hỏi rồi bỏ dở, thời gian xử lý mỗi ca. Mọi số đều kèm mẫu số.
 - Thử lại chính sách trên lịch sử trước khi đổi ngưỡng; ngân sách cảnh báo do đối tác đặt.
@@ -163,7 +163,7 @@ Lưu ý nguồn: phần đối chiếu thị trường và pháp lý ở bảng 
 Nếu chỉ chọn ba thứ sau cuộc thi, theo mức đổi được kết quả trên mỗi công bỏ ra:
 
 1. **Bảng hỏi mục đích + cảnh báo theo kiểu lừa.** Không cần dữ liệu, không cần đối tác, chưa sản phẩm Việt Nam nào có, và câu trả lời của người gửi chính là nhãn tốt nhất cho mô hình về sau.
-2. **Rủi ro phía người nhận qua một trường mở.** Để đối tác nạp SIMO và đối chiếu tên; Nhịp An chỉ việc kết hợp. Đây là tín hiệu mà mọi ngân hàng lớn đã dùng.
+2. **Rủi ro phía người nhận qua một trường mở.** Để đối tác nạp SIMO và đối chiếu tên; TechIn Bank chỉ việc kết hợp. Đây là tín hiệu mà mọi ngân hàng lớn đã dùng.
 3. **Vòng học từ nhãn chuyên viên có thử lại.** Biến "so ba chính sách" từ màn trình diễn thành công cụ ra quyết định: gán nhãn → khớp lại → xem ca nào đổi → mới bật.
 
 Tín hiệu nhịp thao tác nên ở vị trí bổ trợ. Luận văn Lund mà đội đã dẫn, kết quả 0,49–0,50 của chính đội và phép quét lưới ở mục 2.2 đều chỉ về cùng một hướng: hành vi đứng riêng yếu hơn ngữ cảnh.

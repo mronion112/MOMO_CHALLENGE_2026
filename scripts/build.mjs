@@ -14,8 +14,8 @@ async function build(options) {
     catch (error) { if (process.platform !== 'win32' || error.code !== 'EPERM') throw error; useCli = true; }
   }
   const nonce = crypto.randomUUID();
-  const input = options.stdin ? join(options.stdin.resolveDir, `.nhipan-build-${nonce}.js`) : options.entryPoints[0];
-  const output = options.outfile || join(process.cwd(), `.nhipan-build-${nonce}.out.js`);
+  const input = options.stdin ? join(options.stdin.resolveDir, `.techin-build-${nonce}.js`) : options.entryPoints[0];
+  const output = options.outfile || join(process.cwd(), `.techin-build-${nonce}.out.js`);
   try {
     if (options.stdin) await writeFile(input, options.stdin.contents);
     const binary = createRequire(import.meta.url).resolve('@esbuild/win32-x64/esbuild.exe');

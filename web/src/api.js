@@ -3,7 +3,6 @@ const pending = new Map();
 export let demoPin = null;
 export function clearSession() {
   pending.clear(); demoPin = null;
-  globalThis.sessionStorage?.removeItem('nhip-an-bank-mock');
   globalThis.sessionStorage?.removeItem('bank-last-transfer');
 }
 export function errorMessage(error) {

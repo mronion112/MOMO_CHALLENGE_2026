@@ -6,7 +6,7 @@ import { evaluate } from '../api/lib/evaluate.js';
 import { explain } from '../risk/index.js';
 
 const db = localDb(), env = { DB:db, BANK_SECRET:crypto.randomUUID()+crypto.randomUUID() };
-const url = 'https://nhipan.test', originalNow = Date.now;
+const url = 'https://techin.test', originalNow = Date.now;
 // Advance the server clock, not DB timestamps or risk inputs: deterministic TTL/speed tests.
 let now = originalNow();
 Date.now = () => now;
@@ -67,8 +67,8 @@ try {
   assert.equal(COMMON_PASSWORDS.size,200);
   const a=await member(), b=await member(), third=await member();
   assert.equal(a.profile.account.balance,20000000);
-  assert.ok(a.jar.get('nhip_an_device').length===64);
-  assert.notEqual(a.jar.get('nhip_an_device'),b.jar.get('nhip_an_device'));
+  assert.ok(a.jar.get('techin_device').length===64);
+  assert.notEqual(a.jar.get('techin_device'),b.jar.get('techin_device'));
   const directory=(await a('sandbox/directory')).accounts;
   assert.equal(directory.length,5); assert.equal(directory.filter(r=>r.warning).length,2);
   const relative=directory.find(r=>r.category==='relative').number, flagged=directory.find(r=>r.category==='watchlist').number;
@@ -392,7 +392,7 @@ try {
   const idle=await member(); tick(900001); await idle('me',undefined,401);
   const guest=client(), guestResult=await guest('auth/guest',{},201);
   assert.match(guestResult.demoPin,/^\d{6}$/); await guest('me/password',{current:'x',next:'abcdefghij'},409);
-  await guest('auth/logout',{}); assert.equal(guest.jar.has('nhip_an_session'),false);
+  await guest('auth/logout',{}); assert.equal(guest.jar.has('techin_session'),false);
   const invalid=client();
   await invalid('auth/register',{username:'unsafe',displayName:'<img onerror>',password,pin},400);
   await invalid('auth/register',{username:'unsafe',displayName:'Mây Thử',password:'password123',pin},400);
@@ -489,16 +489,16 @@ try {
   console.log('PASS chống dò người nhận: cùng lỗi cho thiếu/đóng băng, 30 lượt chung qua lookup/create/beneficiary và hai phiên');
 
   const rotation=await member(), stolen=client();
-  const oldToken=rotation.jar.get('nhip_an_session'), deviceToken=rotation.jar.get('nhip_an_device');
-  stolen.jar.set('nhip_an_session',oldToken);
+  const oldToken=rotation.jar.get('techin_session'), deviceToken=rotation.jar.get('techin_device');
+  stolen.jar.set('techin_session',oldToken);
   await rotation('auth/login',{username:rotation.username,password});
-  assert.notEqual(rotation.jar.get('nhip_an_session'),oldToken);
-  assert.equal(rotation.jar.get('nhip_an_device'),deviceToken);
+  assert.notEqual(rotation.jar.get('techin_session'),oldToken);
+  assert.equal(rotation.jar.get('techin_device'),deviceToken);
   await stolen('me',undefined,401);
-  const fixed=client(); fixed.jar.set('nhip_an_session','a'.repeat(64));
+  const fixed=client(); fixed.jar.set('techin_session','a'.repeat(64));
   await fixed('auth/login',{username:rotation.username,password});
-  assert.notEqual(fixed.jar.get('nhip_an_session'),'a'.repeat(64));
-  const forged=client(); forged.jar.set('nhip_an_session','a'.repeat(64)); await forged('me',undefined,401);
+  assert.notEqual(fixed.jar.get('techin_session'),'a'.repeat(64));
+  const forged=client(); forged.jar.set('techin_session','a'.repeat(64)); await forged('me',undefined,401);
 
   // Instrument expensive work rather than asserting noisy wall-clock thresholds.
   // Include mixed PBKDF2 versions: an old username must not become a cheap probe.

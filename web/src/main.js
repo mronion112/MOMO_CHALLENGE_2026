@@ -27,7 +27,6 @@ const navLinks = navigation.map(([route, label, symbol]) => {
 });
 let cleanup=null;
 let generation = 0, started = false, hadSession = false, sessionExpired = false;
-sessionStorage.removeItem('nhip-an-bank-mock');
 window.addEventListener('bank-logged-out', () => { hadSession=false; sessionExpired=false; telemetry.reset(); });
 window.addEventListener('bank-session-expired', () => {
   if (!hadSession) return;

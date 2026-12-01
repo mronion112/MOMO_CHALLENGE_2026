@@ -1,4 +1,4 @@
--- Nhịp An v2. Tiền mô phỏng VND và thời điểm epoch ms là INTEGER an toàn.
+-- TechIn Bank v2. Tiền mô phỏng VND và thời điểm epoch ms là INTEGER an toàn.
 -- Độc lập với toàn bộ bảng/trigger v1.
 CREATE TABLE users (
   id TEXT PRIMARY KEY NOT NULL,

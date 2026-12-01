@@ -1,6 +1,6 @@
 # Giao thức đánh giá trên dữ liệu công khai
 
-**Câu hỏi.** Chỉ nhìn nhịp thay đổi bộ đếm phím, mô hình có phân biệt được hai điều kiện gõ CALM và STRESS của Sağbaş, Korukoglu và Ballı trên những người mới không? Mục tiêu phụ là đo xem số khoảng ngừng 5–60 giây mà Nhịp An quan tâm có đủ tín hiệu trong đoạn nhập ngắn hay không.
+**Câu hỏi.** Chỉ nhìn nhịp thay đổi bộ đếm phím, mô hình có phân biệt được hai điều kiện gõ CALM và STRESS của Sağbaş, Korukoglu và Ballı trên những người mới không? Mục tiêu phụ là đo xem số khoảng ngừng 5–60 giây mà TechIn Bank quan tâm có đủ tín hiệu trong đoạn nhập ngắn hay không.
 
 **Nguồn.** Lấy đủ sáu archive từ commit `f53fe924cbeae8c6e94584a499c8af1b4b93e07b`. Đợt gốc là ID 1–46, đợt mở rộng là 47–110 theo tác giả. Mỗi tệp là một người, một điều kiện, một bài gõ. [Kho gốc](https://github.com/arifsagbas/stress_detection_dataset/tree/f53fe924cbeae8c6e94584a499c8af1b4b93e07b)
 

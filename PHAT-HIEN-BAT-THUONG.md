@@ -1,4 +1,4 @@
-# Nhịp An · Phát hiện hành vi bất thường
+# TechIn Bank · Phát hiện hành vi bất thường
 
 Soạn ngày 01/12/2026. Tài liệu này mô tả lớp phát hiện bất thường của ngân hàng số sandbox ([NGAN-HANG-SO.md](NGAN-HANG-SO.md)): các hãng lớn đang chạy gì, ta lấy được gì ở quy mô của mình, bộ máy rủi ro hoạt động ra sao, và buổi tấn công thử của đội sẽ đo nó bằng gì.
 
@@ -63,7 +63,7 @@ Kết quả: `{ engineVersion, score, action, reasons[{code, points, text}], beh
 |---|---|---|---|
 | 0–29 | `continue` | Chuyển ngay | `completed` |
 | 30–59 | `step_up` | "Ví cần thêm một bước xác nhận": nhập OTP mô phỏng dù luật thường không đòi | giữ `draft` đến khi có OTP |
-| 60–89 | `verify` | Câu hỏi của Nhịp An, ba nút Có / Chưa chắc / Không | `verify` |
+| 60–89 | `verify` | Câu hỏi của TechIn Bank, ba nút Có / Chưa chắc / Không | `verify` |
 | 90–119 | `hold` | "Đã dừng để kiểm tra — tiền chưa rời ví", ca vào hàng chờ chuyên viên | `held` |
 | từ 120 | `block` | "Tạm khóa chuyển tiền" 15 phút | `held`, tài khoản bị hạn chế chiều đi |
 

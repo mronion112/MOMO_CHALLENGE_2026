@@ -21,7 +21,7 @@ globalThis.fetch=async(path,options)=>{
  assert.equal(options.headers['Content-Type'],'application/json');
  if(options.method!=='GET'&&!path.startsWith('/v2/auth/')) assert.ok(options.headers['Idempotency-Key']);
  requests.push({path,...options});
- const response=await handler.fetch(new Request('https://nhipan.test'+path,{...options,headers:{...options.headers,Origin:'https://nhipan.test',Cookie:[...jar].map(([k,v])=>`${k}=${v}`).join('; ')}}),env);
+ const response=await handler.fetch(new Request('https://techin.test'+path,{...options,headers:{...options.headers,Origin:'https://techin.test',Cookie:[...jar].map(([k,v])=>`${k}=${v}`).join('; ')}}),env);
  for(const cookie of response.headers.getSetCookie()) {
   const [name,value]=cookie.split(';')[0].split('=');
   if(cookie.includes('Max-Age=0')) jar.delete(name); else jar.set(name,value);
@@ -114,7 +114,7 @@ try {
  await optional('loans: offer/list, giải ngân, PIN sai, trả quá dư nợ, tất toán',async()=>{const offer=await api.loanOffer();assert.ok(offer.maxAmount>=offer.minAmount);assert.deepEqual(offer.terms,[3,6,12]);await assert.rejects(api.borrow({amount:offer.minAmount,termMonths:3,pin:'000001'}),e=>e.status===401);const result=await api.borrow({amount:offer.minAmount,termMonths:3,pin});assert.equal(result.balance,borrower.account.balance+offer.minAmount);assert.ok((await api.loans()).loans.some(l=>l.id===result.loan.id));assert.equal((await api.loanOffer()).activeLoan.id,result.loan.id);await assert.rejects(api.repay(result.loan.id,{amount:result.loan.outstanding+1,pin}),e=>e.status===400||e.status===409);const repaid=await api.repay(result.loan.id,{amount:result.loan.outstanding,pin});assert.equal(repaid.loan.status,'closed');assert.equal(repaid.loan.outstanding,0);assert.equal(repaid.balance,result.balance-result.loan.outstanding);});
  await member();
  await optional('reports: loại sai, báo cáo, trùng lặp',async()=>{await assert.rejects(api.reportAccount({accountNumber:relative.number,category:'invalid'}),e=>e.status===400||e.status===404);const body={accountNumber:relative.number,category:'impersonation',note:'Thông tin mô phỏng'};assert.ok((await api.reportAccount(body)).id);await assert.rejects(api.reportAccount(body),e=>e.status===409);});
- await api.logout();await assert.rejects(api.me(),e=>e.status===401);assert.equal(jar.has('nhip_an_session'),false);
+ await api.logout();await assert.rejects(api.me(),e=>e.status===401);assert.equal(jar.has('techin_session'),false);
  console.log('PASS API thật: auth/me/lookup/OTP, 5 risk actions, verify yes → held, ledger/topup, retry network/503, PIN lock/429/logout; beneficiaries CRUD, notifications/read, cases phạm vi của tôi.');
  if(contractFailures.length){console.error('Chưa đạt hợp đồng backend: '+contractFailures.join('; '));process.exitCode=1;}
 } finally {globalThis.fetch=originalFetch;Date.now=originalNow;db.close();api.clearSession();}

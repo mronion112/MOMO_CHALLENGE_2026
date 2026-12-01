@@ -15,10 +15,10 @@ const sessionStatement = async (ctx, userId, secret, sessionId) => q(ctx.db,
   'INSERT INTO sessions (id,user_id,token_hash,created_at,last_seen_at,expires_at) VALUES (?,?,?,?,?,?)',
   [sessionId, userId, await hash(secret), ctx.now, ctx.now, ctx.now + 900000]);
 function signedIn(ctx, body, status, secret) {
-  return json(body, status, {'Set-Cookie': setCookie(ctx.request, 'nhip_an_session', secret, 43200)});
+  return json(body, status, {'Set-Cookie': setCookie(ctx.request, 'techin_session', secret, 43200)});
 }
 export async function authenticate(ctx) {
-  const secret = cookie(ctx.request, 'nhip_an_session');
+  const secret = cookie(ctx.request, 'techin_session');
   if (!secret) reject(401, 'Phiên không hợp lệ hoặc đã hết hạn.');
   const row = await q(ctx.db, `UPDATE sessions SET last_seen_at=?, expires_at=MIN(? ,created_at+43200000)
     WHERE token_hash=? AND expires_at>? AND last_seen_at>? AND created_at>?
@@ -32,7 +32,7 @@ export async function authenticate(ctx) {
 // Count every v2 request carrying a live session, including public/unknown routes
 // and invalid bodies. The shared limiter increments atomically in one SQL statement.
 export async function throttleSession(ctx) {
-  const secret=cookie(ctx.request,'nhip_an_session');
+  const secret=cookie(ctx.request,'techin_session');
   if (!secret) return;
   const session=await q(ctx.db,`SELECT s.id FROM sessions s JOIN users u ON u.id=s.user_id
     WHERE s.token_hash=? AND s.expires_at>? AND s.last_seen_at>? AND s.created_at>?
@@ -56,7 +56,7 @@ async function register(ctx, guest) {
   if (!guest) passwordInput(body.password, username);
   const [passwordHash, pinHash] = await Promise.all([guest ? null : hashSecret(body.password, env), hashSecret(pin, env)]);
   const uid = id(), aid = id(), tid = id(), sid = id(), secret = token();
-  const previous = await hash(cookie(ctx.request,'nhip_an_session') || '');
+  const previous = await hash(cookie(ctx.request,'techin_session') || '');
   try {
     await db.batch([
       ...cleanup(ctx),
@@ -110,7 +110,7 @@ async function login(ctx) {
       WHERE EXISTS(SELECT 1 FROM sessions WHERE id=?) AND NOT EXISTS(SELECT 1 FROM audit_events WHERE user_id=? AND kind IN ('registered','login') AND json_extract(detail_json,'$.client')=?)`,[id(),user.id,now,sid,user.id,ctx.clientHash]),
     q(db, `INSERT INTO audit_events (id,user_id,kind,detail_json,created_at) SELECT ?,?,'login',?,? WHERE EXISTS(SELECT 1 FROM sessions WHERE id=?)`,[id(),user.id,JSON.stringify({client:ctx.clientHash}),now,sid]),
     q(db,'DELETE FROM auth_throttle WHERE key=? AND EXISTS(SELECT 1 FROM sessions WHERE id=?)',[throttleKey,sid]),
-    q(db,'DELETE FROM sessions WHERE token_hash=? AND id<>? AND EXISTS(SELECT 1 FROM sessions WHERE id=?)',[await hash(cookie(ctx.request,'nhip_an_session') || ''),sid,sid])];
+    q(db,'DELETE FROM sessions WHERE token_hash=? AND id<>? AND EXISTS(SELECT 1 FROM sessions WHERE id=?)',[await hash(cookie(ctx.request,'techin_session') || ''),sid,sid])];
   if (needsRehash(user.password_hash, ctx.env)) statements.push(q(db, 'UPDATE users SET password_hash=? WHERE id=? AND password_hash=? AND EXISTS(SELECT 1 FROM sessions WHERE id=?)', [await hashSecret(secret, ctx.env),user.id,user.password_hash,sid]));
   statements.push(q(db,'SELECT id FROM sessions WHERE id=?',[sid]));
   const results = await db.batch(statements);
@@ -132,7 +132,7 @@ export async function auth(ctx) {
   if (path.startsWith('/v2/auth/logout')) {
     fields(body, []);
     await q(db, path.endsWith('logout-all') ? 'DELETE FROM sessions WHERE user_id=?' : 'DELETE FROM sessions WHERE id=?', [path.endsWith('logout-all')?user.id:ctx.session.id]).run();
-    return json({ok:true},200,{'Set-Cookie':setCookie(ctx.request,'nhip_an_session','',0)});
+    return json({ok:true},200,{'Set-Cookie':setCookie(ctx.request,'techin_session','',0)});
   }
   const isPin = path.endsWith('/pin');
   fields(body, isPin ? ['password','nextPin'] : ['current','next']);

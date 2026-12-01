@@ -20,7 +20,7 @@ const server = createServer(async (req, res) => {
 await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
 const base = `http://127.0.0.1:${server.address().port}`;
 console.log('HTTP ready', base);
-const profile = await mkdtemp(join(tmpdir(), 'nhipan-shell-'));
+const profile = await mkdtemp(join(tmpdir(), 'techin-shell-'));
 const proc = spawn(process.env.BROWSER_PATH || 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', [
   '--headless=new',...(process.env.BANK_SINGLE_PROCESS ? ['--single-process','--no-zygote','--disable-features=NetworkServiceSandbox'] : []),'--no-sandbox','--disable-gpu','--no-first-run','--disable-sync','--no-default-browser-check','--remote-debugging-port=0',`--user-data-dir=${profile}`,'about:blank'
 ], { windowsHide:true, stdio:'ignore' });

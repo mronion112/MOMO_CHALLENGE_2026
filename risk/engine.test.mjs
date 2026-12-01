@@ -44,7 +44,7 @@ for (const benign of [
   { transfer: { amount: 2000000, msDraftToConfirm: 4000 } }
 ]) assert.equal(run(benign).action, 'continue', JSON.stringify(benign));
 
-// The existing context and behaviour policy still decides the Nhịp An question.
+// The existing context and behaviour policy still decides the TechIn Bank question.
 const newHigh = run({ transfer: { amount: 6000000 }, payee: { isNew: true } });
 assert.equal(newHigh.action, 'verify');
 assert.equal(newHigh.reasons[0].code, 'CONTEXT_OR_BEHAVIOR');

@@ -1,6 +1,6 @@
 # Kế hoạch dự thi MoMo Tech Contest 2026
 
-**Quyết định đề xuất.** Làm **Nhịp An**, công cụ để đội chống gian lận của ví điện tử thử và xử lý cảnh báo ngay trước bước xác nhận chuyển tiền. Sản phẩm gồm một API đánh giá phiên thao tác, một luồng chuyển tiền bằng số dư thử để trải nghiệm trên điện thoại, và một bàn xử lý ca. Giám khảo có thể tạo phiên mới hoặc đưa phiên của mình vào API, xem căn cứ, ra quyết định và kiểm tra kết quả. Chủ đề chính là **Chống lừa đảo**. Chủ đề bổ trợ là **An ninh mạng**.
+**Quyết định đề xuất.** Làm **TechIn Bank**, công cụ để đội chống gian lận của ví điện tử thử và xử lý cảnh báo ngay trước bước xác nhận chuyển tiền. Sản phẩm gồm một API đánh giá phiên thao tác, một luồng chuyển tiền bằng số dư thử để trải nghiệm trên điện thoại, và một bàn xử lý ca. Giám khảo có thể tạo phiên mới hoặc đưa phiên của mình vào API, xem căn cứ, ra quyết định và kiểm tra kết quả. Chủ đề chính là **Chống lừa đảo**. Chủ đề bổ trợ là **An ninh mạng**.
 
 **Hạn đội tự đặt là 18:00 thứ Tư 02/12/2026, giờ Việt Nam.** Thể lệ công bố hạn chính thức **23:59:59 thứ Năm 03/12/2026**, yêu cầu duy trì sản phẩm đến hết **11/12**. Đăng ký đội 2–3 người đã đóng ngày 27/11. Việc đầu tiên của trưởng nhóm là đối chiếu email xác nhận, quyền nộp bài và FAQ chính thức. Kế hoạch giả định đội đã đăng ký, có ít nhất một tài khoản hosting dùng được và có thể mời người thử trong hai ngày tới. Ba tài khoản Codex là ba luồng phát triển. [Thể lệ, điều 6–19](https://techday.momo.vn/assets/docs/the-le-cuoc-thi.pdf) · [Đề bài](https://techday.momo.vn/topic.html)
 
@@ -8,7 +8,7 @@
 
 ## 1. Khảo sát và hệ quả đối với sản phẩm
 
-**Điểm nhóm cần chứng minh sau khi khảo sát quốc tế.** Adyen đã cho thử luật trên dữ liệu lịch sử và Stripe có hàng chờ ưu tiên. Với Nhịp An, hãy trình diễn hai phiên chuyển tiền tiếng Việt có cùng người nhận mới và dải tiền, theo dõi từ thao tác → câu hỏi → lựa chọn của người gửi → sổ cái → đánh giá của chuyên viên. Báo cả ca chính đáng bị gián đoạn và ca bị dẫn dụ mà mô hình bỏ sót. Phép thử chính sách chỉ ước tính hành động mà phần mềm sẽ đề nghị. [Adyen](https://docs.adyen.com/risk-management/configure-your-risk-profile/custom-rules/) · [Stripe](https://docs.stripe.com/radar/transaction-reviews) · [Khảo sát quốc tế và bốn nghiên cứu](KHAO-SAT-QUOC-TE.md)
+**Điểm nhóm cần chứng minh sau khi khảo sát quốc tế.** Adyen đã cho thử luật trên dữ liệu lịch sử và Stripe có hàng chờ ưu tiên. Với TechIn Bank, hãy trình diễn hai phiên chuyển tiền tiếng Việt có cùng người nhận mới và dải tiền, theo dõi từ thao tác → câu hỏi → lựa chọn của người gửi → sổ cái → đánh giá của chuyên viên. Báo cả ca chính đáng bị gián đoạn và ca bị dẫn dụ mà mô hình bỏ sót. Phép thử chính sách chỉ ước tính hành động mà phần mềm sẽ đề nghị. [Adyen](https://docs.adyen.com/risk-management/configure-your-risk-profile/custom-rules/) · [Stripe](https://docs.stripe.com/radar/transaction-reviews) · [Khảo sát quốc tế và bốn nghiên cứu](KHAO-SAT-QUOC-TE.md)
 
 | Phát hiện | Bằng chứng và giới hạn | Quyết định cho đội |
 |---|---|---|

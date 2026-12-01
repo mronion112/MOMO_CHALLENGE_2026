@@ -1,8 +1,8 @@
-# Dữ liệu công khai cho Nhịp An
+# Dữ liệu công khai cho TechIn Bank
 
 Phép thử cần kiểm chứng là liệu tín hiệu có **trước khi chuyển tiền** có giúp phân biệt người thực hiện giao dịch hợp lệ, kể cả người rời ví tra hóa đơn, với chính chủ đang bị kẻ lừa đảo hướng dẫn. Một nguồn có giá trị trực tiếp cần có đơn vị phiên, nhãn độc lập, tín hiệu tương ứng với ví và cách tách người giữa train và test. Khảo sát ngày 29/11/2026 cho thấy các nguồn sau đáp ứng những phần khác nhau.
 
-| Nguồn gốc | Dữ liệu và nhãn | Giá trị đối với Nhịp An |
+| Nguồn gốc | Dữ liệu và nhãn | Giá trị đối với TechIn Bank |
 |---|---|---|
 | [Kaya, Lund University](https://lup.lub.lu.se/student-papers/record/9233794) | Luận văn dùng phiên thanh toán ngân hàng và nhãn lừa đảo bằng thao túng xã hội. | Gần nhất về câu hỏi nghiên cứu. Tôi tìm thấy công bố nghiên cứu nhưng chưa xác minh được bản dữ liệu từng phiên cho tải về. |
 | [DAKOTA, bài báo của tác giả](https://ris.utwente.nl/ws/portalfiles/portal/460192986/DAKOTA_Sensor_and_Touch_Screen-Based_Continuous_Authentication_on_a_Mobile_Banking_Application.pdf) | 45 người làm tác vụ ngân hàng trên Android. Có chuyển tiền, dữ liệu chạm và chuyển động. Tác giả chia sẻ dữ liệu qua email. | Hợp với nghiên cứu thao tác trong app ngân hàng. Mục tiêu gốc là nhận biết danh tính. Việc trợ lý đọc hướng dẫn trong thí nghiệm không tạo nhãn lừa đảo. |

@@ -13,22 +13,22 @@ export function localDb(filename = ':memory:') {
       throw new Error('Migration files and journal must have the same ordered entries');
     }
     db.exec('BEGIN IMMEDIATE');
-    const legacy = db.prepare("SELECT name FROM sqlite_master WHERE name='nhipan_schema'").get();
-    db.exec('CREATE TABLE IF NOT EXISTS nhipan_schema (version INTEGER PRIMARY KEY NOT NULL)');
+    const legacy = db.prepare("SELECT name FROM sqlite_master WHERE name='techin_schema'").get();
+    db.exec('CREATE TABLE IF NOT EXISTS techin_schema (version INTEGER PRIMARY KEY NOT NULL)');
     // The old runner created an empty marker after applying 0000_init.sql.
-    if (legacy && !db.prepare('SELECT 1 FROM nhipan_schema LIMIT 1').get()) {
+    if (legacy && !db.prepare('SELECT 1 FROM techin_schema LIMIT 1').get()) {
       if (!db.prepare("SELECT name FROM sqlite_master WHERE name='workspaces'").get()) {
         throw new Error('Legacy schema marker exists without the v1 schema');
       }
-      db.prepare('INSERT INTO nhipan_schema (version) VALUES (0)').run();
+      db.prepare('INSERT INTO techin_schema (version) VALUES (0)').run();
     }
-    const applied = db.prepare('SELECT version FROM nhipan_schema ORDER BY version').all();
+    const applied = db.prepare('SELECT version FROM techin_schema ORDER BY version').all();
     if (applied.some((row, index) => row.version !== index || !entries[index])) {
       throw new Error('Local migration history is not a known prefix of the journal');
     }
     for (const entry of entries.slice(applied.length)) {
       db.exec(readFileSync(new URL(`${entry.tag}.sql`, directory), 'utf8'));
-      db.prepare('INSERT INTO nhipan_schema (version) VALUES (?)').run(entry.idx);
+      db.prepare('INSERT INTO techin_schema (version) VALUES (?)').run(entry.idx);
     }
     db.exec('COMMIT');
   } catch (error) {

@@ -31,7 +31,7 @@ for (const ms of [0,500,17000,40000,180000])
         assert.deepEqual(withPauses, ref, 'Web-only timing observations must not alter the APK decision');
         data.push(...row,ref.action==='verify'); cases++;
       }
-const dir = mkdtempSync(join(tmpdir(),'nhipan-java-check-'));
+const dir = mkdtempSync(join(tmpdir(),'techin-java-check-'));
 const root = new URL('../../', import.meta.url);
 function run(exe,args,input) {
   const r = spawnSync(exe,args,{cwd:root,input,encoding:'utf8'});

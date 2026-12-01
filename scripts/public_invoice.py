@@ -125,7 +125,7 @@ def main():
     parser.add_argument("--chrome", required=True)
     parser.add_argument("--url", required=True)
     args = parser.parse_args()
-    with tempfile.TemporaryDirectory(prefix="nhipan-public-qa-", ignore_cleanup_errors=True) as profile:
+    with tempfile.TemporaryDirectory(prefix="techin-public-qa-", ignore_cleanup_errors=True) as profile:
         proc = subprocess.Popen([args.chrome, "--headless=new", "--no-first-run", "--disable-sync",
                                  "--no-default-browser-check", "--remote-debugging-port=0",
                                  "--user-data-dir=" + profile, "about:blank"],

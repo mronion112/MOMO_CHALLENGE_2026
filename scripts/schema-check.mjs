@@ -44,7 +44,7 @@ try {
     'otp_challenges', 'beneficiaries', 'notifications', 'audit_events', 'watchlist', 'bank_idempotency', 'loans', 'reports'];
   const tables = (await rows("SELECT name FROM sqlite_master WHERE type = 'table'")).map(row => row.name);
   assert.ok(expected.every(name => tables.includes(name)));
-  assert.deepEqual((await rows('SELECT version FROM nhipan_schema ORDER BY version')).map(row => row.version), [0, 1, 2, 3]);
+  assert.deepEqual((await rows('SELECT version FROM techin_schema ORDER BY version')).map(row => row.version), [0, 1, 2, 3]);
   assert.equal(await scalar('PRAGMA foreign_keys'), null); // pragma không có cột n
   assert.equal((await db.prepare('PRAGMA foreign_keys').first()).foreign_keys, 1);
   assert.equal(await scalar('SELECT COUNT(*) AS n FROM accounts'), 10);
@@ -184,13 +184,13 @@ try {
 } finally { db.close(); }
 
 // Upgrade the historical empty marker and reopen without replaying seed or losing v1 data.
-const scratch = mkdtempSync(join(tmpdir(), 'nhip-an-schema-'));
+const scratch = mkdtempSync(join(tmpdir(), 'techin-schema-'));
 try {
   const filename = join(scratch, 'legacy.sqlite');
   const legacy = new DatabaseSync(filename);
   try {
     legacy.exec(readFileSync(new URL('../drizzle/0000_init.sql', import.meta.url), 'utf8'));
-    legacy.exec('CREATE TABLE nhipan_schema (version INTEGER)');
+    legacy.exec('CREATE TABLE techin_schema (version INTEGER)');
     legacy.prepare(`INSERT INTO workspaces (id, token_hash, created_at, expires_at, rate_start)
       VALUES ('legacy', ?, '2026-12-01T00:00:00Z', ?, ?)`).run('a'.repeat(64), now + 86400000, now);
   } finally { legacy.close(); }
@@ -199,7 +199,7 @@ try {
     try {
       assert.equal((await upgraded.prepare("SELECT balance FROM workspaces WHERE id = 'legacy'").first()).balance, 20000000);
       assert.equal((await upgraded.prepare('SELECT COUNT(*) AS n FROM accounts').first()).n, 10);
-      assert.deepEqual((await upgraded.prepare('SELECT version FROM nhipan_schema ORDER BY version').all()).results.map(r => r.version), [0, 1, 2, 3]);
+      assert.deepEqual((await upgraded.prepare('SELECT version FROM techin_schema ORDER BY version').all()).results.map(r => r.version), [0, 1, 2, 3]);
     } finally { upgraded.close(); }
   }
   console.log('PASS legacy v1 upgrade and idempotent reopen');
@@ -207,6 +207,6 @@ try {
   // Only this fresh OS temporary directory, never the workspace or another lane's output.
   const cleanupTarget = resolve(scratch);
   assert.equal(dirname(cleanupTarget), resolve(tmpdir()));
-  assert.ok(basename(cleanupTarget).startsWith('nhip-an-schema-'));
+  assert.ok(basename(cleanupTarget).startsWith('techin-schema-'));
   rmSync(cleanupTarget, { recursive: true, force: true });
 }
