@@ -1,5 +1,5 @@
-import { q, id, token, hash, cookie, setCookie, fields, pinInput, accountNumber, userView, accountView, audit, limit, reject, json, DAY } from './common.js';
-import { hashSecret, verifyLoginSecret, iterations, needsRehash } from './password.js';
+import { q, id, token, hash, cookie, setCookie, fields, pinInput, accountNumber, userView, accountView, audit, limit, reject, json, DAY, roleOf } from './common.js';
+import { hashSecret, verifyLoginSecret, iterations, needsRehash, constantEqual } from './password.js';
 import { COMMON_PASSWORDS } from './common-passwords.js';
 import { cleanup } from './cleanup.js';
 
@@ -27,6 +27,7 @@ export async function authenticate(ctx) {
   if (!row) reject(401, 'Phiên không hợp lệ hoặc đã hết hạn.');
   ctx.session = { id: row.id, createdAt: row.created_at, clientHash: ctx.clientHash };
   ctx.user = await q(ctx.db, 'SELECT * FROM users WHERE id=?', [row.user_id]).first();
+  ctx.role = roleOf(ctx.env,ctx.user.username);
 }
 // Count every v2 request carrying a live session, including public/unknown routes
 // and invalid bodies. The shared limiter increments atomically in one SQL statement.
@@ -41,8 +42,13 @@ export async function throttleSession(ctx) {
 }
 async function register(ctx, guest) {
   const {db, body, now, env} = ctx;
-  fields(body, guest ? [] : ['username','displayName','password','pin']);
+  fields(body, guest ? [] : ['username','displayName','password','pin'],guest ? [] : ['inviteCode']);
   const username = guest ? null : usernameInput(body.username);
+  if (roleOf(env,username)==='analyst') {
+    const [actual,expected]=await Promise.all([hash(typeof body.inviteCode==='string'?body.inviteCode:''),hash(typeof env.ANALYST_INVITE==='string'?env.ANALYST_INVITE:'')]);
+    const matches=constantEqual(new TextEncoder().encode(actual),new TextEncoder().encode(expected));
+    if (!matches || typeof env.ANALYST_INVITE!=='string' || !env.ANALYST_INVITE || typeof body.inviteCode!=='string') reject(403,'Tên đăng nhập này cần mã mời.');
+  }
   const displayName = guest ? 'Khách Mây' : typeof body.displayName === 'string' ? body.displayName.normalize('NFC').trim() : '';
   if ([...displayName].length < 2 || [...displayName].length > 40 || !/^[\p{L}\p{M} ]+$/u.test(displayName)) reject(400, 'Tên hiển thị chỉ gồm chữ và dấu cách, dài 2–40 ký tự.');
   const pin = guest ? String(crypto.getRandomValues(new Uint32Array(1))[0] % 1000000).padStart(6, '0') : body.pin;
@@ -69,7 +75,7 @@ async function register(ctx, guest) {
   const account = await q(db, 'SELECT * FROM accounts WHERE id=?', [aid]).first();
   return signedIn(ctx, { user:userView(user), account:accountView(account), ...(guest?{demoPin:pin}:{}) }, 201, secret);
 }
-async function checkPassword(ctx, username, secret, user) {
+export async function checkPassword(ctx, username, secret, user) {
   const key = await hash('login:' + username), { db, now } = ctx;
   const throttle = await q(db, 'SELECT * FROM auth_throttle WHERE key=?', [key]).first();
   if (throttle?.locked_until > now) reject(423, 'Đăng nhập đang bị khóa tạm. Vui lòng thử lại sau.', {lockedUntil:throttle.locked_until});
@@ -100,6 +106,8 @@ async function login(ctx) {
     SELECT ?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM users WHERE id=? AND password_hash=?)
     AND NOT EXISTS(SELECT 1 FROM auth_throttle WHERE key=? AND locked_until>?)`,
     [sid,user.id,await hash(nextToken),now,now,now+900000,user.id,user.password_hash,throttleKey,now]),
+    q(db, `INSERT INTO notifications (id,user_id,kind,title,body,created_at) SELECT ?,?,'security','Đăng nhập từ thiết bị mới','Tài khoản vừa đăng nhập từ thiết bị chưa từng thấy. Hãy kiểm tra các phiên đăng nhập.',?
+      WHERE EXISTS(SELECT 1 FROM sessions WHERE id=?) AND NOT EXISTS(SELECT 1 FROM audit_events WHERE user_id=? AND kind IN ('registered','login') AND json_extract(detail_json,'$.client')=?)`,[id(),user.id,now,sid,user.id,ctx.clientHash]),
     q(db, `INSERT INTO audit_events (id,user_id,kind,detail_json,created_at) SELECT ?,?,'login',?,? WHERE EXISTS(SELECT 1 FROM sessions WHERE id=?)`,[id(),user.id,JSON.stringify({client:ctx.clientHash}),now,sid]),
     q(db,'DELETE FROM auth_throttle WHERE key=? AND EXISTS(SELECT 1 FROM sessions WHERE id=?)',[throttleKey,sid]),
     q(db,'DELETE FROM sessions WHERE token_hash=? AND id<>? AND EXISTS(SELECT 1 FROM sessions WHERE id=?)',[await hash(cookie(ctx.request,'nhip_an_session') || ''),sid,sid])];
@@ -119,7 +127,7 @@ export async function auth(ctx) {
   if (path === '/v2/me') {
     const rows = await q(db, "SELECT * FROM accounts WHERE user_id=? AND kind='payment' ORDER BY created_at,id", [user.id]).all();
     const unread = await q(db, 'SELECT COUNT(*) AS n FROM notifications WHERE user_id=? AND read_at IS NULL', [user.id]).first('n');
-    return json({user:userView(user), accounts:rows.results.map(accountView), unread});
+    return json({role:ctx.role,user:userView(user), accounts:rows.results.map(accountView), unread});
   }
   if (path.startsWith('/v2/auth/logout')) {
     fields(body, []);

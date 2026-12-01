@@ -148,8 +148,13 @@ try {
 
   const watch=await member(), verification=await slow(watch,flagged,10000);
   assert.equal(verification.result.status,'verify'); assert.equal(verification.result.risk.action,'verify'); assert.equal(await countLedger(verification.t),0);
-  assert.ok(verification.result.risk.reasons.some(r=>r.code==='PAYEE_FLAGGED'));
-  await watch(`transfers/${verification.t.id}/respond`,{choice:'verified',answer:'yes'});
+  assert.deepEqual(Object.keys(verification.result.risk).sort(),['action','reason']);
+  assert.equal(verification.result.risk.reason,JSON.parse(await scalar('SELECT risk_json AS n FROM bank_transfers WHERE id=?',verification.t.id)).reasons[0].text);
+  await watch('me/lock',{});
+  assert.equal((await watch(`transfers/${verification.t.id}/respond`,{choice:'verified',answer:'yes'},423)).lockedByUser,true);
+  await watch('me/unlock',{password});
+  const watchResponse=await watch(`transfers/${verification.t.id}/respond`,{choice:'verified',answer:'yes'});
+  assert.deepEqual(Object.keys(watchResponse.risk).sort(),['action','reason']); assert.ok(!('assessment' in watchResponse));
   assert.equal(await countLedger(verification.t),2);
   assert.equal((await watch(`transfers/${verification.t.id}`)).senderAnswer,'yes');
   const bot=await member(), fast=await draft(bot,relative,1000), fastCode=await code(bot,fast);
@@ -208,73 +213,73 @@ try {
   await remove(a,`beneficiaries/${beneficiary.id}`,404);
   assert.deepEqual((await a('beneficiaries')).beneficiaries.map(r=>r.id),[flaggedBeneficiary.id]);
 
-  // Every :id route: B is neither owner nor an authorized analyst. A transfer's
-  // recipient may read its public detail, but cannot access its internal case.
-  await b(`cases/${sent.t.id}`,undefined,404);
-  await b(`cases/${sent.t.id}/compare`,{},404);
-  await b(`cases/${sent.t.id}/review`,{review:'checked',note:''},404);
-  await b('cases?scope=all',undefined,403);
-  for (const suffix of ['', '/compare','/review']) {
-    await b(`cases/${sent.t.id}${suffix}?scope=all`,suffix==='/compare'?{}:suffix==='/review'?{review:'checked',note:''}:undefined,403);
+  // Phase 2: customer list is minimal; internal detail/compare/review require an analyst.
+  const analyst=await member(); env.ANALYST_USERS=' nobody, '+analyst.username.toUpperCase()+' , ';
+  assert.equal((await analyst('me')).role,'analyst'); assert.equal((await a('me')).role,'customer');
+  for (const c of [a,b]) for (const suffix of ['', '/compare','/review']) {
+    await c(`cases/${sent.t.id}${suffix}`,suffix==='/compare'?{}:suffix==='/review'?{review:'checked',note:''}:undefined,403);
+    await c(`cases/${sent.t.id}${suffix}?scope=all`,suffix==='/compare'?{}:suffix==='/review'?{review:'checked',note:''}:undefined,403);
   }
-  assert.deepEqual((await a('cases')).cases.map(r=>r.id).sort(),[sent.t.id,concurrent.id].sort());
-  await a(`cases/${privateDraft.id}`,undefined,404);
-  const ownCase=await a(`cases/${sent.t.id}`);
-  assert.deepEqual(ownCase.risk,sent.result.risk); assert.equal(ownCase.from.number,a.profile.account.number);
-  assert.equal(ownCase.to.number,b.profile.account.number); assert.equal(ownCase.amount,2000000);
+  await b('cases?scope=all',undefined,403);
+  const mine=(await a('cases')).cases;
+  assert.deepEqual(mine.map(r=>r.id).sort(),[sent.t.id,concurrent.id].sort());
+  for (const c of mine) { assert.deepEqual(Object.keys(c.risk).sort(),['action','reason']); assert.ok(!('assessment' in c)); assert.ok(!('features' in c)); }
+  assert.deepEqual(mine.find(c=>c.id===sent.t.id).risk,sent.result.risk);
+  const ownCase=await analyst(`cases/${sent.t.id}`);
+  assert.equal(ownCase.from.number,'********'+a.profile.account.number.slice(-4));
+  assert.equal(ownCase.from.accountId,a.profile.account.id); assert.equal(ownCase.from.status,'active');
+  assert.equal(ownCase.to.accountId,b.profile.account.id); assert.equal(ownCase.to.flagged,false); assert.equal(ownCase.to.reports,0);
   assert.equal(ownCase.features,null); assert.equal(ownCase.context.newPayee,true);
   const reviewedBefore=await sql('SELECT * FROM bank_transfers WHERE id=?',verification.t.id).first();
   const ledgerBefore=(await sql('SELECT * FROM ledger_entries ORDER BY id').all()).results;
   const balancesBefore=(await sql('SELECT id,balance FROM accounts ORDER BY id').all()).results;
   const reviewKey=crypto.randomUUID(), reviewBody={review:'follow_up',note:'Kiểm tra với người gửi'};
-  const reviewed=await watch(`cases/${verification.t.id}/review`,reviewBody,200,reviewKey);
-  assert.deepEqual(await watch(`cases/${verification.t.id}/review`,reviewBody,200,reviewKey),reviewed);
-  assert.equal(await scalar("SELECT COUNT(*) AS n FROM audit_events WHERE transfer_id=? AND kind='case.reviewed'",verification.t.id),1);
-  await watch(`cases/${verification.t.id}/review`,{review:'checked',note:''});
-  await watch(`cases/${verification.t.id}/review`,{review:'unknown',note:''},400);
-  await watch(`cases/${verification.t.id}/review`,{review:'checked',note:'x'.repeat(1001)},400);
-  const detail=await watch(`cases/${verification.t.id}`);
+  const reviewed=await analyst(`cases/${verification.t.id}/review`,reviewBody,200,reviewKey);
+  assert.deepEqual(await analyst(`cases/${verification.t.id}/review`,reviewBody,200,reviewKey),reviewed);
+  assert.equal(await scalar("SELECT COUNT(*) AS n FROM audit_events WHERE transfer_id=? AND kind='console.case.reviewed'",verification.t.id),1);
+  await analyst(`cases/${verification.t.id}/review`,{review:'checked',note:''});
+  await analyst(`cases/${verification.t.id}/review`,{review:'unknown',note:''},400);
+  await analyst(`cases/${verification.t.id}/review`,{review:'checked',note:'x'.repeat(1001)},400);
+  const detail=await analyst(`cases/${verification.t.id}`);
   assert.equal(detail.review,'checked'); assert.equal(detail.reviewNote,'');
   assert.equal(detail.senderAnswer,'yes'); assert.equal(detail.finalChoice,'verified');
-  assert.equal(detail.timeline.filter(e=>e.kind==='case.reviewed').length,2);
-  assert.deepEqual(detail.timeline.filter(e=>e.kind==='case.reviewed').map(e=>e.detail.review).sort(),['checked','follow_up']);
-  assert.deepEqual(detail.timeline,[...detail.timeline].sort((x,y)=>x.createdAt-y.createdAt || x.id.localeCompare(y.id)));
+  assert.equal(detail.timeline.filter(e=>e.kind==='console.case.reviewed').length,2);
   assert.deepEqual({...await sql('SELECT * FROM bank_transfers WHERE id=?',verification.t.id).first()},{...reviewedBefore,review:'checked',review_note:''});
   assert.deepEqual((await sql('SELECT * FROM ledger_entries ORDER BY id').all()).results,ledgerBefore);
   assert.deepEqual((await sql('SELECT id,balance FROM accounts ORDER BY id').all()).results,balancesBefore);
-  const comparison=await watch(`cases/${verification.t.id}/compare`,{});
-  await watch(`cases/${verification.t.id}/compare`,{},400,undefined,{'Idempotency-Key':''});
+  const comparison=await analyst(`cases/${verification.t.id}/compare`,{});
+  await analyst(`cases/${verification.t.id}/compare`,{},400,undefined,{'Idempotency-Key':''});
   assert.deepEqual(comparison.combined,detail.assessment); assert.deepEqual(comparison.phase,detail.assessment); assert.equal(comparison.explain,null);
   assert.deepEqual(comparison.baseline,evaluate(detail.context,detail.features,'baseline').assessment);
   const measured=await member(), measuredDraft=await draft(measured,relative,1000), measuredOtp=await code(measured,measuredDraft);
-  const features={reviewVisibleMs:4000,editReturns:0,hiddenCount:0,hiddenMs:0,phase:{amountVisibleMs:3000,amountPauseCount:0,reviewVisibleMs:4000,reviewPauseCount:0}};
+  const features={reviewVisibleMs:4000,editReturns:0,hiddenCount:0,hiddenMs:0,phase:{amountVisibleMs:3000,amountPauseCount:0,reviewVisibleMs:4000,reviewPauseCount:0},passive:{payeeEntryMs:600000,payeePauseCount:100,payeePasted:1,amountEntryMs:600000}};
+  for (const passive of [null,[],{}, {...features.passive,extra:1}, ...Object.keys(features.passive).flatMap(key=>[-1,'1',true,null, key.endsWith('Ms')?600001:key==='payeePauseCount'?101:2].map(value=>({...features.passive,[key]:value})))]) {
+    await measured(`transfers/${measuredDraft.id}/confirm`,{pin,otp:measuredOtp,features:{...features,passive}},400);
+  }
   tick(10000);
-  await measured(`transfers/${measuredDraft.id}/confirm`,{pin,otp:measuredOtp,features});
-  const measuredCase=await measured(`cases/${measuredDraft.id}`), compareKey=crypto.randomUUID();
-  const measuredCompare=await measured(`cases/${measuredDraft.id}/compare`,{},200,compareKey);
+  const measuredResult=await measured(`transfers/${measuredDraft.id}/confirm`,{pin,otp:measuredOtp,features});
+  assert.deepEqual(Object.keys(measuredResult.risk).sort(),['action','reason']); assert.ok(!('assessment' in measuredResult));
+  assert.deepEqual(JSON.parse(await scalar('SELECT features_json AS n FROM bank_transfers WHERE id=?',measuredDraft.id)),features);
+  const measuredCase=await analyst(`cases/${measuredDraft.id}`), compareKey=crypto.randomUUID();
+  const measuredCompare=await analyst(`cases/${measuredDraft.id}/compare`,{},200,compareKey);
   assert.deepEqual(measuredCompare.combined,measuredCase.assessment);
   assert.deepEqual(measuredCompare.phase,evaluate(measuredCase.context,features,'phase').assessment);
   assert.deepEqual(measuredCompare.explain,explain(features)); assert.ok(measuredCompare.explain);
-  assert.deepEqual(await measured(`cases/${measuredDraft.id}/compare`,{},200,compareKey),measuredCompare);
-  assert.deepEqual(await measured(`cases/${measuredDraft.id}`),measuredCase);
-
-  const analyst=await member(); env.ANALYST_USERS=' nobody, '+analyst.username.toUpperCase()+' , ';
+  assert.deepEqual(await analyst(`cases/${measuredDraft.id}/compare`,{},200,compareKey),measuredCompare);
   assert.deepEqual((await analyst('cases')).cases,[]);
-  await analyst(`cases/${sent.t.id}`,undefined,404);
   const allCases=(await analyst('cases?scope=all')).cases;
   assert.equal(allCases.length,await scalar("SELECT COUNT(*) AS n FROM bank_transfers WHERE kind='transfer' AND risk_json IS NOT NULL"));
   assert.deepEqual(allCases.map(r=>r.id),[...allCases].sort((x,y)=>(y.risk.score??-1)-(x.risk.score??-1) || y.createdAt-x.createdAt || x.id.localeCompare(y.id)).map(r=>r.id));
   for (const row of allCases) for (const side of ['from','to']) assert.match(row[side].number,/^\*{8}\d{4}$/);
-  const masked=await analyst(`cases/${sent.t.id}?scope=all`);
-  assert.equal(masked.from.number,'********'+a.profile.account.number.slice(-4));
-  assert.equal(masked.to.number,'********'+b.profile.account.number.slice(-4));
+  assert.equal((await analyst('cases?scope=all&action=verify&status=completed&q='+verification.t.id)).cases[0].id,verification.t.id);
+  await analyst('cases?scope=all&action=bad',undefined,400); await analyst('cases?scope=all&cursor=bad',undefined,400);
   const analystReviewKey=crypto.randomUUID();
   await analyst(`cases/${sent.t.id}/review?scope=all`,{review:'false_alarm',note:'Đã đối chiếu'},200,analystReviewKey);
-  assert.equal(await scalar("SELECT COUNT(*) AS n FROM audit_events WHERE transfer_id=? AND kind='case.reviewed' AND user_id=?",sent.t.id,analyst.profile.user.id),1);
+  assert.equal(await scalar("SELECT COUNT(*) AS n FROM audit_events WHERE transfer_id=? AND kind='console.case.reviewed' AND user_id=?",sent.t.id,analyst.profile.user.id),1);
   assert.deepEqual((await analyst(`cases/${sent.t.id}/compare?scope=all`,{})).combined,ownCase.assessment);
   env.ANALYST_USERS='';
   await analyst(`cases/${sent.t.id}/review?scope=all`,{review:'false_alarm',note:'Đã đối chiếu'},403,analystReviewKey);
-  console.log('PASS A7 danh bạ CRUD/chống trùng; B3 scope, che số, timeline, snapshot/phase/explain, review nguyên tử; cách ly mọi :id');
+  console.log('PASS A7 danh bạ; P2 vai/cases/rủi ro tối giản, analyst chi tiết/compare/review/audit, passive kiểm kiểu/khoảng và snapshot');
 
   const limited=await member();
   assert.equal((await slow(limited,relative,1000)).result.status,'completed');
@@ -305,9 +310,10 @@ try {
   }};
   try {
     const held=await confirm(failedEngine,fallback,fallbackCode);
-    assert.equal(held.status,'held'); assert.equal(held.assessment.policyVersion,'fallback-v1');
+    assert.equal(held.status,'held'); assert.ok(!('assessment' in held)); assert.equal(held.risk.reason,'Tạm giữ vì dịch vụ đánh giá chưa khả dụng.');
     assert.equal(await countLedger(fallback),0);
   } finally { env.DB=normalDb; }
+  env.ANALYST_USERS=failedEngine.username;
   const fallbackComparison=await failedEngine(`cases/${fallback.id}/compare`,{});
   assert.equal(fallbackComparison.combined.policyVersion,'fallback-v1');
   assert.deepEqual(fallbackComparison.phase,fallbackComparison.combined);
@@ -428,7 +434,7 @@ try {
     ['cases',owned.t.id,'/review',{review:'checked',note:''},'POST'],
   ];
   for (const [prefix,foreign,suffix,body,method] of foreignRoutes) {
-    const call=id=>intruder(`${prefix}/${id}${suffix}`,body,404,undefined,{},method);
+    const call=id=>intruder(`${prefix}/${id}${suffix}`,body,prefix==='cases'?403:404,undefined,{},method);
     assert.deepEqual(await call(foreign),await call('missing-id'),`${method} ${prefix}/:id${suffix}`);
   }
   for (const endpoint of ['topups','transfers']) {
@@ -637,6 +643,222 @@ try {
     assert.deepEqual((await sql('PRAGMA foreign_key_check').all()).results,[]);
     console.log(`PASS dọn khi ${trigger}: rollback nguyên tử, xóa khách/dữ liệu tạm, giữ sổ cái và audit tài khoản sống, FK hợp lệ`);
   }
+  // P2-A1: invite, full role boundary, account security and every console route.
+  const invited=client(), reserved='phase2_analyst', invite='invite-for-phase-two';
+  secrets.add(invite); env.ANALYST_USERS=' '+reserved.toUpperCase()+' ';
+  const registration={username:reserved,displayName:'Chuyên Viên',password,pin};
+  const inviteError={error:'Tên đăng nhập này cần mã mời.'};
+  assert.deepEqual(await invited('auth/register',{...registration,inviteCode:invite},403),inviteError);
+  env.ANALYST_INVITE=invite;
+  for (const body of [registration,{...registration,inviteCode:'bad'},{...registration,inviteCode:123},{...registration,inviteCode:''}]) assert.deepEqual(await invited('auth/register',body,403),inviteError);
+  invited.profile=await invited('auth/register',{...registration,inviteCode:invite},201);
+  assert.equal((await invited('me')).role,'analyst');
+  const secure=await member(), stranger=await member();
+  const denied={error:'Tài khoản giám sát không thực hiện giao dịch.'};
+  for (const [path,body,method] of [
+    ['transfers',{},'POST'],['transfers/missing',undefined,'GET'],['transfers/missing/confirm',{},'POST'],['transfers/missing/respond',{},'POST'],['transfers/missing/otp',{},'POST'],
+    ['topups',{},'POST'],['reports',{},'POST'],['loans',undefined,'GET'],['loans',{},'POST'],['loans/offer',undefined,'GET'],['loans/missing/repay',{},'POST'],
+    ['bills/billers',undefined,'GET'],['bills/lookup',undefined,'GET'],['beneficiaries',undefined,'GET'],['beneficiaries',{},'POST'],['beneficiaries/missing',{},'PATCH'],['beneficiaries/missing',{},'DELETE'],
+  ]) assert.deepEqual(await invited(path,body,403,undefined,{},method),denied);
+  for (const [path,body,method] of [
+    ['console/summary',undefined,'GET'],['console/events',undefined,'GET'],['console/watchlist',undefined,'GET'],['console/watchlist',{},'POST'],['console/watchlist/missing',{},'DELETE'],
+    ...['freeze','unfreeze','unrestrict'].map(action=>['console/accounts/missing/'+action,{},'POST']),['console/unknown',undefined,'GET'],['me?scope=all',undefined,'GET'],
+  ]) await secure(path,body,403,undefined,{},method);
+  assert.equal((await secure('me')).accounts[0].userLocked,false);
+  const lockDraft=await draft(secure,relative,1000), lockOtp=await code(secure,lockDraft), lockKey=crypto.randomUUID();
+  await secure('me/lock',{},400,undefined,{'Idempotency-Key':''});
+  assert.deepEqual(await secure('me/lock',{},200,lockKey),{userLocked:true});
+  assert.deepEqual(await secure('me/lock',{},200,lockKey),{userLocked:true});
+  assert.equal((await secure('me')).accounts[0].userLocked,true);
+  assert.equal((await secure('transfers',{fromAccountId:secure.profile.account.id,toNumber:relative,amount:1000,note:''},423)).lockedByUser,true);
+  assert.equal((await confirm(secure,lockDraft,lockOtp,423)).lockedByUser,true);
+  const badUnlockKey=crypto.randomUUID();
+  await Promise.all([secure('me/unlock',{password:'bad'},401,badUnlockKey),secure('me/unlock',{password:'bad'},401,badUnlockKey)]);
+  assert.equal(await scalar("SELECT COUNT(*) AS n FROM audit_events WHERE user_id=? AND kind='login_failed'",secure.profile.user.id),1);
+  assert.deepEqual(await secure('me/unlock',{password}),{userLocked:false});
+  tick(5000); assert.equal((await confirm(secure,lockDraft,lockOtp)).status,'completed');
+  // A pre-upgrade idempotency response must not re-expose internal risk.
+  const legacyConfirmBody={pin,features:null}, legacyKey=crypto.randomUUID();
+  const legacyDraft=await draft(secure,relative,1); tick(5000);
+  const freshResponse=await secure(`transfers/${legacyDraft.id}/confirm`,legacyConfirmBody,200,legacyKey);
+  const legacyResponse={...freshResponse,assessment:{score:0.2},risk:{action:freshResponse.risk.action,score:42,reasons:[{code:'OLD_CODE',text:'Lý do cũ'}]}};
+  await sql('UPDATE bank_idempotency SET response=? WHERE scope_id=? AND path=? AND request_key=?',JSON.stringify(legacyResponse),secure.profile.user.id,'/v2/transfers/'+legacyDraft.id+'/confirm',legacyKey).run();
+  const safeReplay=await secure(`transfers/${legacyDraft.id}/confirm`,legacyConfirmBody,200,legacyKey);
+  assert.deepEqual(safeReplay.risk,{action:freshResponse.risk.action,reason:'Lý do cũ'});assert.ok(!('assessment' in safeReplay));
+  const userView=await secure(`transfers/${lockDraft.id}`);
+  assert.deepEqual(Object.keys(userView.risk).sort(),['action','reason']); assert.ok(!('assessment' in userView));
+  const limits=await secure('me/limits');
+  assert.deepEqual(limits,{transferPerDay:200000000,transferUsedToday:1001,topupPerDay:200000000,topupUsedToday:20000000,otpFrom:10000000,askFrom:5000000});
+  await secure('topups',{accountId:secure.profile.account.id,amount:1234},201);
+  assert.equal((await secure('me/limits')).topupUsedToday,20001234);
+  const throttleUnlock=await member(); await throttleUnlock('me/lock',{});
+  for (let i=0;i<5;i++) await throttleUnlock('me/unlock',{password:'bad'},401);
+  await throttleUnlock('me/unlock',{password},423);
+  await client()('auth/login',{username:throttleUnlock.username,password},423);
+  const guestLock=client();guestLock.profile=await guestLock('auth/guest',{},201);
+  await guestLock('me/lock',{});await guestLock('me/unlock',{pin:'notpin'},400);
+  assert.deepEqual(await guestLock('me/unlock',{pin:guestLock.profile.demoPin}),{userLocked:false});
+  const sessionPeer=client(); await sessionPeer('auth/login',{username:secure.username,password});
+  const firstSecurity=await scalar("SELECT COUNT(*) AS n FROM notifications WHERE user_id=? AND kind='security'",secure.profile.user.id);assert.equal(firstSecurity,1);
+  await sessionPeer('auth/login',{username:secure.username,password});
+  assert.equal(await scalar("SELECT COUNT(*) AS n FROM notifications WHERE user_id=? AND kind='security'",secure.profile.user.id),1);
+  const listed=(await secure('me/sessions')).sessions;
+  assert.equal(listed.length,2);assert.equal(listed.filter(s=>s.current).length,1);
+  for (const s of listed) assert.deepEqual(Object.keys(s).sort(),['createdAt','current','id','lastSeenAt']);
+  const otherId=listed.find(s=>!s.current).id, revokeKey=crypto.randomUUID();
+  await stranger('me/sessions/'+otherId,{},404,undefined,{},'DELETE');
+  await secure('me/sessions/'+otherId,{},400,undefined,{'Idempotency-Key':''},'DELETE');
+  await secure('me/sessions/'+otherId,{},200,revokeKey,{},'DELETE');
+  await secure('me/sessions/'+otherId,{},200,revokeKey,{},'DELETE');
+  await sessionPeer('me',undefined,401);
+  assert.equal((await secure('me/sessions')).sessions.length,1);
+  const sender=await member(), beforeFreeze=await draft(sender,secure.profile.account.number,1000), freezeOtp=await code(sender,beforeFreeze);
+  const sourceFreeze=await draft(secure,relative,1000);
+  const freezePath='console/accounts/'+secure.profile.account.id;
+  await invited(freezePath+'/freeze',{reason:'Kiểm tra mô phỏng'},400,undefined,{'Idempotency-Key':''});
+  assert.deepEqual(await invited(freezePath+'/freeze',{reason:'Kiểm tra mô phỏng'}),{status:'frozen'});
+  tick(5000); await confirm(sender,beforeFreeze,freezeOtp,404);
+  await secure('transfers',{fromAccountId:secure.profile.account.id,toNumber:relative,amount:1,note:''},409);
+  await secure('topups',{accountId:secure.profile.account.id,amount:1},409);
+  const frozenOtp=sourceFreeze.requirements.otp?await code(secure,sourceFreeze):undefined; tick(5000); await confirm(secure,sourceFreeze,frozenOtp,409);
+  await sender('transfers',{fromAccountId:sender.profile.account.id,toNumber:secure.profile.account.number,amount:1,note:''},404);
+  assert.deepEqual(await invited(freezePath+'/unfreeze',{}),{status:'active'});
+  await sql('UPDATE accounts SET restricted_until=? WHERE id=?',now+900000,secure.profile.account.id).run();
+  assert.deepEqual(await invited(freezePath+'/unrestrict',{}),{restrictedUntil:null});
+  assert.equal(await scalar('SELECT restricted_until AS n FROM accounts WHERE id=?',secure.profile.account.id),null);
+  await invited('console/accounts/missing/freeze',{reason:'Thử'},404);
+  await invited(freezePath+'/freeze',{reason:''},400);
+  const watchKey=crypto.randomUUID(), watchBody={accountNumber:secure.profile.account.number,reason:'Cảnh báo thử'};
+  const entry=await invited('console/watchlist',watchBody,201,watchKey);
+  assert.deepEqual(await invited('console/watchlist',watchBody,201,watchKey),entry);
+  await invited('console/watchlist',watchBody,409);
+  const watchEntries=(await invited('console/watchlist')).entries;
+  assert.deepEqual(watchEntries.find(e=>e.accountId===secure.profile.account.id),{accountId:secure.profile.account.id,number:secure.profile.account.number,displayName:'Mây Thử',reason:'Cảnh báo thử',source:'analyst',reports:0});
+  assert.equal(await scalar('SELECT added_by AS n FROM watchlist WHERE account_id=?',secure.profile.account.id),invited.profile.user.id);
+  await invited('console/watchlist/acc-sample-watch-one',{},403,undefined,{},'DELETE');
+  await invited('console/watchlist/'+secure.profile.account.id,{},200,undefined,{},'DELETE');
+  await invited('console/watchlist/'+secure.profile.account.id,{},404,undefined,{},'DELETE');
+  const summary=await invited('console/summary');
+  assert.equal(summary.windowMs,86400000);assert.equal(summary.generatedAt,now);
+  assert.equal(summary.transfers.total,await scalar("SELECT COUNT(*) AS n FROM bank_transfers WHERE kind='transfer' AND loan_id IS NULL AND created_at>?",now-86400000));
+  for (const [action,n] of Object.entries(summary.transfers.byAction)) assert.equal(n,await scalar("SELECT COUNT(*) AS n FROM bank_transfers WHERE created_at>? AND json_extract(risk_json,'$.action')=?",now-86400000,action));
+  assert.equal(summary.failedLogins,await scalar("SELECT COUNT(*) AS n FROM audit_events WHERE created_at>? AND kind='login_failed'",now-86400000));
+  const feed=await invited('console/events');assert.equal(feed.events.length,50);assert.ok(feed.cursor);
+  for (const e of feed.events) {assert.deepEqual(Object.keys(e).sort(),['at','id','kind','summary','transferId','userDisplayName']);assert.ok(e.summary.length>0);}
+  tick(1); await secure('me/lock',{});
+  const freshEvents=await invited('console/events?after='+encodeURIComponent(feed.cursor));
+  assert.ok(freshEvents.events.some(e=>e.kind==='account.locked'));
+  assert.ok(!freshEvents.events.some(e=>feed.events.some(old=>old.id===e.id)));
+  await invited('console/events?after=bad',undefined,400);
+  for (let i=0;i<9;i++) { const c=await member(); await slow(c,relative,1000); }
+  let page=await invited('cases?scope=all'), ids=page.cases.map(c=>c.id);assert.equal(page.cases.length,30);assert.ok(page.nextCursor);
+  while (page.nextCursor) {page=await invited('cases?scope=all&cursor='+encodeURIComponent(page.nextCursor));ids.push(...page.cases.map(c=>c.id));}
+  assert.equal(new Set(ids).size,ids.length);assert.equal(ids.length,await scalar("SELECT COUNT(*) AS n FROM bank_transfers WHERE kind='transfer' AND risk_json IS NOT NULL"));
+  for (const kind of ['console.summary','console.events','console.watchlist','console.account.freeze','console.account.unfreeze','console.account.unrestrict','console.watchlist.added','console.watchlist.removed','console.cases']) assert.ok(await scalar('SELECT COUNT(*) AS n FROM audit_events WHERE kind=? AND user_id=?',kind,invited.profile.user.id)>0,kind);
+  env.ANALYST_USERS=''; delete env.ANALYST_INVITE;
+  console.log('PASS P2-A1 mã mời/vai, khóa và throttle dùng chung, phiên và thiết bị mới, hạn mức, mọi console API/audit và phân trang 30 ca');
+
+  // P2-A2: deterministic bills, atomic loan ledger and distinct reporters.
+  const services=await member(), loanOther=await member();
+  const billers=(await services('bills/billers')).billers;
+  assert.equal(billers.length,4);assert.equal(new Set(billers.map(b=>b.accountNumber)).size,4);
+  assert.deepEqual(billers.map(b=>b.category).sort(),['electric','internet','tuition','water']);
+  for (const biller of billers) {
+    const path='bills/lookup?biller='+biller.id+'&code=0012345678', bill=await services(path);
+    assert.deepEqual(await loanOther(path),bill);tick(1);assert.deepEqual(await services(path),bill);
+    assert.equal(bill.amount%1000,0);assert.ok(bill.amount>=150000 && bill.amount<=3000000);
+    assert.equal(bill.customerCode,'0012345678');assert.deepEqual(bill.biller,biller);assert.ok(Number.isSafeInteger(bill.dueAt));
+  }
+  for (const query of ['biller=bad&code=123456','biller=electric&code=12345','biller=electric&code=1234567890123','biller=electric&code=12a456','biller=electric&code=123456&code=123456','biller=electric','biller=electric&code=123456&extra=1']) await services('bills/lookup?'+query,undefined,400);
+  const payable=await services('bills/lookup?biller=electric&code=123456');
+  const billDraft=await services('transfers',{fromAccountId:services.profile.account.id,toNumber:payable.biller.accountNumber,amount:payable.amount,note:'HD '+payable.billId},201);
+  const billOtp=await code(services,billDraft);tick(5000);const billPaid=await confirm(services,billDraft,billOtp);
+  assert.ok(billPaid.risk);assert.equal(await scalar("SELECT COUNT(*) AS n FROM audit_events WHERE transfer_id=? AND kind='risk_decision'",billDraft.id),1);
+  if (billPaid.status==='verify') await services(`transfers/${billDraft.id}/respond`,{choice:'verified'});
+  assert.equal(await countLedger(billDraft),2);
+  const borrower=await member(), offer=await borrower('loans/offer');
+  assert.deepEqual(offer,{minAmount:1000000,maxAmount:50000000,terms:[3,6,12],annualRatePercent:12,activeLoan:null});
+  assert.deepEqual(await borrower('loans'),{loans:[]});
+  for (const body of [{amount:999999,termMonths:3,pin},{amount:50000001,termMonths:3,pin},{amount:1000000,termMonths:4,pin},{amount:'1000000',termMonths:3,pin},{amount:1000000,termMonths:'3',pin},{amount:1000000,termMonths:3,pin,extra:true}]) await borrower('loans',body,400);
+  await borrower('loans',{amount:1000000,termMonths:3,pin},400,undefined,{'Idempotency-Key':''});
+  const badLoanKey=crypto.randomUUID(), badLoan={amount:1000000,termMonths:3,pin:'000001'};
+  await borrower('loans',badLoan,401,badLoanKey);await borrower('loans',badLoan,401,badLoanKey);
+  assert.equal(await scalar('SELECT pin_fails AS n FROM users WHERE id=?',borrower.profile.user.id),1);
+  assert.deepEqual(await borrower('loans'),{loans:[]});
+  const initialLimits=await borrower('me/limits'),loanKey=crypto.randomUUID(),loanBody={amount:3000000,termMonths:6,pin};
+  const loanResult=await borrower('loans',loanBody,201,loanKey), loan=loanResult.loan;
+  assert.equal(loan.principal,3000000);assert.equal(loan.termMonths,6);assert.equal(loan.annualRatePercent,12);
+  assert.equal(loan.outstanding,3180000);assert.equal(loan.monthlyPayment,530000);assert.equal(loan.status,'active');assert.equal(loan.disbursedAt,now);
+  assert.equal(loanResult.balance,23000000);assert.deepEqual(await borrower('loans',loanBody,201,loanKey),loanResult);
+  await borrower('loans',{...loanBody,amount:3000001},409,loanKey);
+  await borrower('loans',loanBody,409);assert.deepEqual((await borrower('loans/offer')).activeLoan,loan);
+  assert.deepEqual(await borrower('me/limits'),initialLimits);
+  const disbursement=await sql("SELECT * FROM bank_transfers WHERE loan_id=? AND kind='topup'",loan.id).first();
+  assert.equal(await countLedger(disbursement),2);assert.equal(disbursement.from_account_id,'acc-system-source');
+  const disbursedAudit=await sql("SELECT * FROM audit_events WHERE transfer_id=? AND kind='loan.disbursed'",disbursement.id).first();
+  assert.equal(disbursedAudit.user_id,borrower.profile.user.id);assert.equal(JSON.parse(disbursedAudit.detail_json).amount,3000000);
+  await loanOther('loans/'+loan.id+'/repay',{amount:1,pin},404);
+  await loanOther('loans/missing/repay',{amount:1,pin},404);
+  await borrower('loans/'+loan.id+'/repay',{amount:loan.outstanding+1,pin},409);
+  await borrower('loans/'+loan.id+'/repay',{amount:1,pin},400,undefined,{'Idempotency-Key':''});
+  await borrower('me/lock',{});assert.equal((await borrower('loans/'+loan.id+'/repay',{amount:1,pin},423)).lockedByUser,true);await borrower('me/unlock',{password});
+  env.ANALYST_USERS=reserved;
+  await invited('console/accounts/'+borrower.profile.account.id+'/freeze',{reason:'Thử vay'});
+  await borrower('loans/'+loan.id+'/repay',{amount:1,pin},409);
+  await invited('console/accounts/'+borrower.profile.account.id+'/unfreeze',{});
+  const repayKey=crypto.randomUUID(),repaid=await borrower('loans/'+loan.id+'/repay',{amount:180000,pin},200,repayKey);
+  assert.equal(repaid.loan.outstanding,3000000);assert.equal(repaid.balance,22820000);
+  assert.deepEqual(await borrower('loans/'+loan.id+'/repay',{amount:180000,pin},200,repayKey),repaid);
+  const repayments=await Promise.all([borrower('loans/'+loan.id+'/repay',{amount:2000000,pin},[200,409]),borrower('loans/'+loan.id+'/repay',{amount:2000000,pin},[200,409])]);
+  assert.deepEqual(repayments.map(r=>r.status).sort(),[200,409]);assert.equal(repayments.find(r=>r.status===200).data.loan.outstanding,1000000);
+  const closed=await borrower('loans/'+loan.id+'/repay',{amount:1000000,pin});
+  assert.equal(closed.loan.status,'closed');assert.equal(closed.loan.outstanding,0);assert.equal(closed.balance,19820000);
+  await borrower('loans/'+loan.id+'/repay',{amount:1,pin},409);assert.equal((await borrower('loans/offer')).activeLoan,null);
+  assert.equal(await scalar("SELECT COUNT(*) AS n FROM audit_events WHERE user_id=? AND kind='loan.repaid'",borrower.profile.user.id),3);
+  assert.equal(await scalar('SELECT COUNT(*) AS n FROM ledger_entries WHERE transfer_id IN (SELECT id FROM bank_transfers WHERE loan_id=?)',loan.id),8);
+  assert.deepEqual(await borrower('me/limits'),initialLimits);
+  const concurrentLoans=await Promise.all([borrower('loans',loanBody,[201,409]),borrower('loans',loanBody,[201,409])]);
+  assert.deepEqual(concurrentLoans.map(r=>r.status).sort(),[201,409]);
+  const rollbackUser=await member(), rollbackBalance=(await rollbackUser('me')).accounts[0].balance;
+  env.DB={...binding,batch:statements=>binding.batch([...statements,sql('INSERT INTO missing_loan_test_table VALUES (1)')])};
+  try { await rollbackUser('loans',loanBody,500); } finally { env.DB=binding; }
+  assert.equal((await rollbackUser('me')).accounts[0].balance,rollbackBalance);assert.deepEqual(await rollbackUser('loans'),{loans:[]});
+  assert.equal(await scalar("SELECT COUNT(*) AS n FROM audit_events WHERE user_id=? AND kind='loan.disbursed'",rollbackUser.profile.user.id),0);
+  const rollbackLoan=await rollbackUser('loans',loanBody,201);
+  env.DB={...binding,batch:statements=>binding.batch([...statements,sql('INSERT INTO missing_loan_test_table VALUES (1)')])};
+  try {await rollbackUser('loans/'+rollbackLoan.loan.id+'/repay',{amount:1,pin},500);} finally {env.DB=binding;}
+  assert.deepEqual((await rollbackUser('loans')).loans[0],rollbackLoan.loan);assert.equal((await rollbackUser('me')).accounts[0].balance,rollbackLoan.balance);
+  const reportBody={accountNumber:secure.profile.account.number,category:'impersonation',note:'Cuộc gọi giả danh'}, reportKey=crypto.randomUUID();
+  await services('reports',reportBody,400,undefined,{'Idempotency-Key':''});
+  for (const body of [{...reportBody,category:'bad'},{...reportBody,note:1},{...reportBody,note:'x'.repeat(1001)},{...reportBody,accountNumber:'123'},{...reportBody,extra:true}]) await services('reports',body,400);
+  const reported=await services('reports',reportBody,201,reportKey);
+  assert.deepEqual(await services('reports',reportBody,201,reportKey),reported);
+  await services('reports',reportBody,409);
+  await loanOther('reports',{...reportBody,category:'investment'},201);
+  assert.equal(await scalar('SELECT COUNT(DISTINCT user_id) AS n FROM reports WHERE account_id=?',secure.profile.account.id),2);
+  await invited('console/watchlist',{accountNumber:secure.profile.account.number,reason:'Hai người báo'},201);
+  assert.equal((await invited('console/watchlist')).entries.find(e=>e.accountId===secure.profile.account.id).reports,2);
+  const reportedTransfer=await slow(services,secure.profile.account.number,1000);
+  assert.equal((await invited('cases/'+reportedTransfer.t.id)).to.reports,2);
+  const reportTargets=[...directory.map(a=>a.number),...billers.map(b=>b.accountNumber),borrower.profile.account.number];
+  for (const number of reportTargets.slice(0,8)) await services('reports',{accountNumber:number,category:'other'},201);
+  const boundaryReports=await Promise.all(reportTargets.slice(8).map(number=>services('reports',{accountNumber:number,category:'job'},[201,429])));
+  assert.deepEqual(boundaryReports.map(r=>r.status).sort(),[201,429]);
+  assert.equal(await scalar('SELECT COUNT(*) AS n FROM reports WHERE user_id=?',services.profile.user.id),10);
+  const duplicateReporter=await member();
+  const duplicateReports=await Promise.all([duplicateReporter('reports',reportBody,[201,409]),duplicateReporter('reports',reportBody,[201,409])]);
+  assert.deepEqual(duplicateReports.map(r=>r.status).sort(),[201,409]);
+  const loanGuest=client();loanGuest.profile=await loanGuest('auth/guest',{},201);
+  const guestLoan=await loanGuest('loans',{amount:1000000,termMonths:3,pin:loanGuest.profile.demoPin},201);
+  await loanGuest('reports',reportBody,201);
+  tick(86400001);await member();
+  assert.equal(await scalar('SELECT COUNT(*) AS n FROM users WHERE id=?',loanGuest.profile.user.id),0);
+  assert.equal(await scalar('SELECT COUNT(*) AS n FROM reports WHERE user_id=?',loanGuest.profile.user.id),0);
+  assert.equal(await scalar('SELECT outstanding AS n FROM loans WHERE id=?',guestLoan.loan.id),1030000);
+  assert.equal(await scalar('SELECT user_id AS n FROM accounts WHERE id=?',loanGuest.profile.account.id),'archive:'+loanGuest.profile.account.id);
+  env.ANALYST_USERS='';
+  console.log('PASS P2-A2 hóa đơn HMAC/qua risk, vay/PIN/chống lặp/cạnh tranh/rollback/ghi sổ, trả hết nợ, báo trùng/10 mỗi ngày/đếm người khác nhau và cleanup khách');
+
   const totals=(await sql('SELECT direction,SUM(amount) AS amount,COUNT(*) AS n FROM ledger_entries GROUP BY direction ORDER BY direction').all()).results;
   assert.equal(totals[0].amount,totals[1].amount); assert.equal(totals[0].n,totals[1].n);
   assert.equal(await scalar('SELECT SUM(balance) AS n FROM accounts'),0);

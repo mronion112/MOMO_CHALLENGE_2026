@@ -59,7 +59,7 @@ export async function topup(ctx, write) {
   const aid = body.accountId, tid = id();
   write.fail(409,'Tối đa 50 triệu đồng mỗi lần nạp.', '? > 50000000', [body.amount]);
   write.fail(409,'Tài khoản đang bị đóng băng.', "EXISTS(SELECT 1 FROM accounts WHERE id=? AND status<>'active')", [aid]);
-  write.fail(409,'Vượt hạn mức nạp 200 triệu đồng mỗi ngày.', `(SELECT COALESCE(SUM(amount),0) FROM bank_transfers WHERE to_account_id=? AND kind='topup' AND status='completed' AND completed_at>=? AND completed_at<?)+?>200000000`, [aid,dayStart(now),dayStart(now)+86400000,body.amount]);
+  write.fail(409,'Vượt hạn mức nạp 200 triệu đồng mỗi ngày.', `(SELECT COALESCE(SUM(amount),0) FROM bank_transfers WHERE to_account_id=? AND kind='topup' AND loan_id IS NULL AND status='completed' AND completed_at>=? AND completed_at<?)+?>200000000`, [aid,dayStart(now),dayStart(now)+86400000,body.amount]);
   write.mutate("INSERT INTO bank_transfers (id,from_account_id,to_account_id,amount,note,kind,created_at) SELECT ?,'acc-system-source',?,?,'Nạp tiền thử','topup',? WHERE 1=1", [tid,aid,body.amount,now]);
   write.mutate("UPDATE bank_transfers SET status='completed',completed_at=? WHERE id=? AND status='draft'", [now,tid]);
   return write.finish(201, `SELECT json_object('id',t.id,'status',t.status,'accountId',a.id,'amount',t.amount,'balance',a.balance,'completedAt',t.completed_at) FROM bank_transfers t JOIN accounts a ON a.id=t.to_account_id WHERE t.id=?`, [tid]);

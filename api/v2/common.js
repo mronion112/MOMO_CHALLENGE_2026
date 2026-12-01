@@ -36,7 +36,13 @@ export function accountNumber() {
 }
 export const dayStart = now => Math.floor((now + 7 * 3600000) / DAY) * DAY - 7 * 3600000;
 export const userView = u => ({ id: u.id, username: u.username, displayName: u.display_name, kind: u.kind, createdAt: u.created_at, expiresAt: u.expires_at });
-export const accountView = a => ({ id: a.id, number: a.number, name: a.name, kind: a.kind, balance: a.balance, status: a.status, createdAt: a.created_at, restrictedUntil: a.restricted_until });
+export const accountView = a => ({ id: a.id, number: a.number, name: a.name, kind: a.kind, balance: a.balance, status: a.status, createdAt: a.created_at, restrictedUntil: a.restricted_until, userLocked: !!a.user_locked });
+export const roleOf = (env, username) => username && String(env.ANALYST_USERS || '').split(',').map(s=>s.trim().toLowerCase()).includes(username.toLowerCase()) ? 'analyst' : 'customer';
+export const customerRisk = risk => risk ? {action:risk.action,reason:risk.reasons?.[0]?.text ?? null} : null;
+export function userLock(write, accountId) {
+  write.failJSON(423,"SELECT json_object('error','Bạn đã khóa chuyển tiền.','lockedByUser',json('true'))",[],
+    'EXISTS(SELECT 1 FROM accounts WHERE id=? AND user_locked=1)',[accountId]);
+}
 export const payeeView = a => ({ number: a.number, displayName: a.name, warning: a.reason ?? null });
 export function audit(db, userId, kind, now, detail = {}, transferId = null) {
   return q(db, 'INSERT INTO audit_events (id,user_id,transfer_id,kind,detail_json,created_at) VALUES (?,?,?,?,?,?)', [id(), userId, transferId, kind, JSON.stringify(detail), now]);
@@ -65,6 +71,6 @@ export class BankWrite extends Write {
 export async function bankWrite(ctx) {
   if (!ctx.body || typeof ctx.body !== 'object' || Array.isArray(ctx.body)) reject(400, 'Nội dung phải là đối tượng JSON.');
   const body = structuredClone(ctx.body);
-  for (const field of ['pin', 'otp']) if (Object.hasOwn(body, field)) body[field] = await hmac(ctx.env, [ctx.user.id, ctx.request.method, ctx.url.pathname, ctx.request.headers.get('Idempotency-Key'), field], body[field]);
+  for (const field of ['pin', 'otp', 'password']) if (Object.hasOwn(body, field)) body[field] = await hmac(ctx.env, [ctx.user.id, ctx.request.method, ctx.url.pathname, ctx.request.headers.get('Idempotency-Key'), field], body[field]);
   return new BankWrite(ctx, body);
 }

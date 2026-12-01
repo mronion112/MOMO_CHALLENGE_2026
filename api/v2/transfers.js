@@ -1,11 +1,13 @@
-import { q, id, fields, pinInput, numberInput, money, reject, json, payeeView, dayStart, hmac } from './common.js';
+import { q, id, fields, pinInput, numberInput, money, reject, json, payeeView, dayStart, hmac, userLock, customerRisk } from './common.js';
 import { ownedAccount, findPayee, payeeLimit } from './accounts.js';
 import { verifySecret, needsRehash, hashSecret } from './password.js';
-import { featuresInput, validateAssessment } from '../lib/evaluate.js';
+import { validateAssessment } from '../lib/evaluate.js';
 import { gatherFacts } from './risk-facts.js';
+import { bankFeatures } from './features.js';
 import { evaluateRisk } from '../../risk/engine.js';
 
 function restricted(write, accountId, now) {
+  userLock(write,accountId);
   write.failJSON(423, "SELECT json_object('error','Tài khoản đang bị hạn chế chuyển tiền.','restrictedUntil',restricted_until) FROM accounts WHERE id=?", [accountId], 'EXISTS(SELECT 1 FROM accounts WHERE id=? AND restricted_until>?)', [accountId,now]);
 }
 function completionChecks(ctx, write, transferId, state) {
@@ -16,20 +18,20 @@ function completionChecks(ctx, write, transferId, state) {
   dailyLimit(ctx,write,transferId,state);
 }
 function dailyLimit(ctx,write,transferId,state) {
-  write.fail(409,'Vượt hạn mức chuyển 200 triệu đồng mỗi ngày.',`EXISTS(SELECT 1 FROM bank_transfers t WHERE t.id=? AND t.status=? AND (SELECT COALESCE(SUM(amount),0) FROM bank_transfers WHERE from_account_id=t.from_account_id AND kind='transfer' AND status='completed' AND completed_at>=? AND completed_at<?)+t.amount>200000000)`, [transferId,state,dayStart(ctx.now),dayStart(ctx.now)+86400000]);
+  write.fail(409,'Vượt hạn mức chuyển 200 triệu đồng mỗi ngày.',`EXISTS(SELECT 1 FROM bank_transfers t WHERE t.id=? AND t.status=? AND (SELECT COALESCE(SUM(amount),0) FROM bank_transfers WHERE from_account_id=t.from_account_id AND kind='transfer' AND loan_id IS NULL AND status='completed' AND completed_at>=? AND completed_at<?)+t.amount>200000000)`, [transferId,state,dayStart(ctx.now),dayStart(ctx.now)+86400000]);
 }
 const draftPredicate = "EXISTS(SELECT 1 FROM bank_transfers WHERE id=? AND status='draft')";
 async function senderTransfer(ctx, tid) {
-  const row = await q(ctx.db, `SELECT t.* FROM bank_transfers t JOIN accounts a ON a.id=t.from_account_id WHERE t.id=? AND a.user_id=? AND t.kind='transfer'`, [tid,ctx.user.id]).first();
+  const row = await q(ctx.db, `SELECT t.* FROM bank_transfers t JOIN accounts a ON a.id=t.from_account_id WHERE t.id=? AND a.user_id=? AND t.kind='transfer' AND t.loan_id IS NULL`, [tid,ctx.user.id]).first();
   if (!row) reject(404,'Không tìm thấy hồ sơ.');
   return row;
 }
 function result(write, tid, risk = null) {
   return write.finish(200, `SELECT json_object('id',t.id,'status',t.status,'balance',a.balance,
-    'assessment',json(t.assessment_json),'risk',json(CASE WHEN t.risk_json IS NOT NULL THEN json_remove(t.risk_json,'$.engineVersion') ELSE ? END),
+    'risk',json(CASE WHEN t.risk_json IS NOT NULL THEN json_object('action',json_extract(t.risk_json,'$.action'),'reason',json_extract(t.risk_json,'$.reasons[0].text')) ELSE ? END),
     'requirements',json_object('pin',json('true'),'otp',json(CASE WHEN t.otp_required=1 THEN 'true' ELSE 'false' END)),
     'restrictedUntil',CASE WHEN a.restricted_until>? THEN a.restricted_until ELSE NULL END)
-    FROM bank_transfers t JOIN accounts a ON a.id=t.from_account_id WHERE t.id=?`, [risk ? JSON.stringify({action:risk.action,score:risk.score,reasons:risk.reasons}) : null, Date.now(), tid]);
+    FROM bank_transfers t JOIN accounts a ON a.id=t.from_account_id WHERE t.id=?`, [risk ? JSON.stringify(customerRisk(risk)) : null, Date.now(), tid]);
 }
 export async function create(ctx, write) {
   const {body,db,now} = ctx;
@@ -72,7 +74,7 @@ export async function issueOtp(ctx, write, tid) {
 export async function confirm(ctx, write, tid) {
   fields(ctx.body,['pin','features'],['otp']); pinInput(ctx.body.pin);
   if (ctx.body.otp !== undefined && (typeof ctx.body.otp !== 'string' || !/^\d{6}$/.test(ctx.body.otp))) reject(400,'OTP phải gồm 6 chữ số.');
-  const features = featuresInput(ctx.body.features);
+  const features = bankFeatures(ctx.body.features);
   const transfer = await senderTransfer(ctx,tid), {db,user,now} = ctx;
   const account = await ownedAccount(ctx,transfer.from_account_id);
   restricted(write,account.id,now);
@@ -160,5 +162,5 @@ export async function getTransfer(ctx, tid) {
     FROM bank_transfers t JOIN accounts a ON a.id=t.from_account_id JOIN accounts b ON b.id=t.to_account_id
     LEFT JOIN watchlist wa ON wa.account_id=a.id LEFT JOIN watchlist wb ON wb.account_id=b.id WHERE t.id=? AND (a.user_id=? OR b.user_id=?)`,[tid,ctx.user.id,ctx.user.id]).first();
   if (!row) reject(404,'Không tìm thấy hồ sơ.');
-  return json({id:row.id,from:{number:row.from_number,displayName:row.from_name,warning:row.from_warning},to:{number:row.to_number,displayName:row.to_name,warning:row.to_warning},amount:row.amount,note:row.note,kind:row.kind,status:row.status,finalChoice:row.final_choice,senderAnswer:row.sender_answer,otpRequired:!!row.otp_required,createdAt:row.created_at,completedAt:row.completed_at});
+  return json({id:row.id,from:{number:row.from_number,displayName:row.from_name,warning:row.from_warning},to:{number:row.to_number,displayName:row.to_name,warning:row.to_warning},amount:row.amount,note:row.note,kind:row.kind,status:row.status,finalChoice:row.final_choice,senderAnswer:row.sender_answer,otpRequired:!!row.otp_required,createdAt:row.created_at,completedAt:row.completed_at,risk:customerRisk(row.risk_json ? JSON.parse(row.risk_json) : null)});
 }
