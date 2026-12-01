@@ -12,14 +12,14 @@ export function caseScope(ctx) {
   return scope==='all' || (!list && ctx.role==='analyst');
 }
 const select = `SELECT t.*,a.number AS from_number,a.name AS from_name,b.number AS to_number,b.name AS to_name,
-  wa.reason AS from_warning,wb.reason AS to_warning,a.status AS from_status,wb.account_id AS to_flagged,
+  wa.reason AS from_warning,wb.reason AS to_warning,a.status AS from_status,b.status AS to_status,wb.account_id AS to_flagged,
   (SELECT COUNT(DISTINCT user_id) FROM reports WHERE account_id=b.id) AS to_reports FROM bank_transfers t
   JOIN accounts a ON a.id=t.from_account_id JOIN accounts b ON b.id=t.to_account_id
   LEFT JOIN watchlist wa ON wa.account_id=a.id LEFT JOIN watchlist wb ON wb.account_id=b.id`;
 const eligible = "t.kind='transfer' AND t.risk_json IS NOT NULL";
 const stored = value => value===null ? null : JSON.parse(value);
 function view(r, all) {
-  const payee=side=>({number:all?'********'+r[side+'_number'].slice(-4):r[side+'_number'],displayName:r[side+'_name'],warning:r[side+'_warning'],...(all?{accountId:r[side+'_account_id'],...(side==='from'?{status:r.from_status}:{flagged:!!r.to_flagged,reports:r.to_reports})}:{})});
+  const payee=side=>({number:all?'********'+r[side+'_number'].slice(-4):r[side+'_number'],displayName:r[side+'_name'],warning:r[side+'_warning'],...(all?{accountId:r[side+'_account_id'],status:r[side+'_status'],...(side==='from'?{}:{flagged:!!r.to_flagged,reports:r.to_reports})}:{})});
   const risk=stored(r.risk_json);
   const publicView={id:r.id,from:payee('from'),to:payee('to'),fromAccountId:r.from_account_id,toAccountId:r.to_account_id,
     amount:r.amount,note:r.note,kind:r.kind,status:r.status,finalChoice:r.final_choice,senderAnswer:r.sender_answer,

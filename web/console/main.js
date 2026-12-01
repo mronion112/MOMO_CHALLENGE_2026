@@ -256,7 +256,7 @@ function renderCase(root, c, api, reopen, reload) {
         if (!confirm(`${label} ${title.toLocaleLowerCase('vi-VN')} ${account.displayName} (${account.number})?${why ? '\nLý do: ' + why : ''}`)) return;
         const response = await api[method](id, why);
         result.textContent = `${label} thành công: ${response.status === 'frozen' ? 'tài khoản đã đóng băng' : response.status === 'active' ? 'tài khoản đã hoạt động' : 'đã gỡ hạn chế'}.`;
-        toast(result.textContent); await reload();
+        toast(result.textContent); await reload(); await reopen();
       }, result); b.disabled = !id;
     }
     controls.append(box);
