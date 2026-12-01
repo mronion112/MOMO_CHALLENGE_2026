@@ -83,6 +83,9 @@ Kết quả: `{ engineVersion, score, action, reasons[{code, points, text}], beh
 | | `STRUCTURING_SPLIT` | 60 | Các lệnh nhỏ cho **mọi người nhận mới** cộng lại vượt 5 triệu trong 24 giờ. Bằng điểm với luật ngữ cảnh, vì gộp lại chính là một lệnh lớn. Không áp cho người nhận đã quen quá 24 giờ |
 | | `STRUCTURING_CONTINUED` | 50 | Người nhận mới đã nhận quá 5 triệu qua các lệnh nhỏ và vẫn nhận thêm |
 | Tài khoản trung gian | `PASS_THROUGH` | 40 | Nhận tiền của người khác dưới 30 phút trước, chuyển tiếp từ 80% cho người nhận mới |
+| | `LOAN_THEN_OUT` | 45 | Khoản vay giải ngân dưới 60 phút trước, giờ chuyển từ một nửa trở lên cho người nhận mới |
+| Người nhận bị báo | `PAYEE_REPORTED` / `_MANY` | 20 / 60 | Một / từ hai khách hàng khác đã báo lừa đảo tài khoản nhận |
+| Nhập liệu | `DICTATED_PAYEE` | 20 | Số tài khoản người nhận mới được gõ với từ 3 quãng dừng 1,5–10 giây và không dán: giống đang nghe đọc. Luật duy nhất dựa vào số đo từ trình duyệt; 20 điểm một mình không đổi kết quả |
 | | `PAYEE_FAN_IN` | 40 | Tài khoản nhận mở dưới 7 ngày, nhận từ 5 người gửi khác nhau trong 24 giờ |
 | Chiếm tài khoản | `CREDENTIAL_CHANGE` | 30 | Đổi mật khẩu hoặc PIN trong 30 phút qua |
 | | `NEW_CLIENT` | 25 | Trình duyệt hoặc mạng chưa từng thấy ở tài khoản đã có lịch sử |
@@ -111,6 +114,8 @@ Dữ kiện chưa biết (`null`) không bao giờ cộng điểm. Điểm số 
 | `velocity` | `out1h`, `out24h`, `sumOut1h`, `sumOut24h`, `newPayees24h`, `nearThreshold24h`, `sumToNewPayees24h`, `msSincePrevOut`, `cadenceCv`, `alerts1h` | Lệnh đi trong cửa sổ, tính cả lệnh bị dừng |
 | `session` | `msSincePasswordChange`, `msSincePinChange`, `failedLogins24h`, `newClient`, `activeSessions` | `audit_events`, `sessions` |
 | `telemetry` | `claimedMs` | Tổng `reviewVisibleMs + hiddenMs` trình duyệt gửi |
+| `payee`, `sender` (thêm) | `reports`; `msSinceLoan`, `lastLoanAmount` | Bảng `reports` (không tính báo cáo của chính người gửi), bảng `loans` |
+| `passive` | `payeeEntryMs`, `payeePauseCount`, `payeePasted`, `amountEntryMs` | `features.passive` do ứng dụng khách hàng đo nền; không chứa ký tự được gõ |
 
 Lược đồ cần thêm ba thứ so với bản đầu: `sessions.client_hash`, `bank_transfers.risk_json`, `accounts.restricted_until`.
 
@@ -179,7 +184,7 @@ Kịch bản 11–13 và L3 được viết **sau** khi chỉnh luật, để th
 - **Người bị dẫn dụ thao tác gọn, người nhận chưa bị báo cáo, số tiền vừa phải:** không dấu hiệu nào ở trên bắn. Đây là giới hạn của mọi hệ thống chỉ nhìn bên gửi; chỉ dữ liệu phía nhận hoặc tín hiệu cuộc gọi mới giúp được.
 - **Kẻ tấn công biết ngưỡng** có thể đi sát dưới từng ngưỡng. `REPEAT_ALERTS` và cửa sổ 24 giờ làm việc đó tốn thời gian hơn, không làm nó bất khả thi.
 - **Một kẻ tấn công nhiều tài khoản:** bộ đếm theo tài khoản không thấy. Chỉ `PAYEE_FAN_IN` và giới hạn theo IP nhìn được xuyên tài khoản.
-- **Người gửi thấy lý do của chính mình.** Phản hồi xác nhận trả mã lý do cho người gửi, và bàn chuyên viên mặc định cho xem ca của chính phiên. Đó là lựa chọn minh bạch cho bản thử; nó cũng cho kẻ tấn công biết luật nào vừa bắn. Bản thật chỉ nên trả hành động, còn mã lý do dành cho chuyên viên.
+- **Người gửi còn thấy một câu lý do.** Từ giai đoạn 2, khách hàng chỉ nhận hành động và câu lý do đầu tiên; điểm và mã lý do chỉ có ở Trung tâm giám sát. Câu lý do đó vẫn cho kẻ tấn công biết nhóm luật nào vừa bắn.
 - **Khóa đăng nhập theo tên** chặn dò mật khẩu nhưng cho phép người ngoài làm một tên bị khóa 15 phút.
 - **Điểm số đặt tay.** Chưa có phiên người thật nào để hiệu chỉnh, nên tỷ lệ báo nhầm ngoài hai kịch bản lành tính là chưa biết.
 

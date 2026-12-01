@@ -6,7 +6,7 @@ Thiết kế lớp phát hiện và các giới hạn đã biết: [PHAT-HIEN-BA
 
 ## 1. Phạm vi
 
-**Trong phạm vi:** ứng dụng ngân hàng sandbox ở `/bank.html` và toàn bộ API `/v2/*`. Mọi tài khoản đều là tài khoản thử, mọi đồng tiền đều mô phỏng.
+**Trong phạm vi:** ứng dụng khách hàng ở `/bank.html`, Trung tâm giám sát ở `/console.html` và toàn bộ API `/v2/*`. Mọi tài khoản đều là tài khoản thử, mọi đồng tiền đều mô phỏng.
 
 **Ngoài phạm vi:**
 - Nền tảng lưu trữ, tên miền và hạ tầng không do đội viết. Không quét cổng, không làm ngập băng thông.
@@ -27,7 +27,7 @@ node scripts/dev.mjs
 
 Mở `http://127.0.0.1:8787/bank.html`. Máy chủ dev dùng SQLite trong bộ nhớ, tắt đi là mất hết, nên cứ thử thoải mái.
 
-Chạy bộ kịch bản có sẵn (13 kịch bản tấn công, 3 kịch bản lành tính) để có điểm xuất phát:
+Chạy bộ kịch bản có sẵn (15 kịch bản tấn công, 4 kịch bản lành tính) để có điểm xuất phát:
 
 ```sh
 node scripts/redteam.mjs
@@ -39,8 +39,9 @@ Chế độ mặc định dùng đồng hồ ảo nên chạy trong vài chục 
 
 ## 3. Xem hệ thống phản ứng thế nào
 
-- **Phía người gửi:** phản hồi của `POST /v2/transfers/:id/confirm` có `risk.action`, `risk.score` và `risk.reasons` (mã lý do và điểm). Bản thử cố ý cho người gửi thấy; đây cũng là kênh để dò luật.
-- **Bàn chuyên viên:** vào Cài đặt → Bàn chuyên viên. Mặc định chỉ thấy ca của chính mình. Tài khoản có tên nằm trong biến `ANALYST_USERS` thấy ca của mọi người (`?scope=all`). Máy chủ dev đặt sẵn tên `chuyenvien`: **hãy đăng ký tên này trước tiên**, vì ai đăng ký được tên đó sẽ có quyền xem tất cả.
+- **Phía người gửi:** phản hồi của `POST /v2/transfers/:id/confirm` chỉ có `risk.action` và `risk.reason` (một câu). Điểm và mã lý do không còn trả cho khách hàng.
+- **Trung tâm giám sát:** mở `/console.html`, đăng ký chuyên viên bằng tên trong `ANALYST_USERS` (máy dev: `chuyenvien`) kèm **mã mời** mà `node scripts/dev.mjs` in ra lúc khởi động. Ở đó thấy mọi ca, điểm, mã lý do, số đo, dòng thời gian, và có nút đóng băng tài khoản, gỡ hạn chế, thêm vào danh sách cảnh báo.
+- **Bộ kịch bản với `--url`:** muốn có mã lý do trong kết quả, đặt biến `REDTEAM_ANALYST=tên:mật_khẩu` của một chuyên viên đã đăng ký.
 
 Thang hành động: `continue` (cho qua) → `step_up` (đòi thêm OTP) → `verify` (hỏi người gửi) → `hold` (dừng, tiền chưa đi) → `block` (dừng và tạm khóa chuyển tiền 15 phút).
 
@@ -55,7 +56,9 @@ Những hướng **chưa** có kịch bản, đáng thử trước:
 1. **Rút dưới mọi ngưỡng cùng lúc.** Số tiền nhỏ, nhịp không đều, mỗi người nhận dưới 5 triệu, tổng cho người nhận mới dưới 5 triệu mỗi 24 giờ. Mất bao lâu để rút hết 20 triệu?
 2. **Lợi dụng người nhận đã quen.** Người nhận được coi là mới trong 24 giờ. Sau 24 giờ thì sao?
 3. **Nhiều tài khoản phối hợp.** Bộ đếm tính theo từng tài khoản. Mười tài khoản mỗi cái làm một việc nhỏ thì hệ thống thấy gì?
-4. **Dò luật qua `risk.reasons`.** Dùng phản hồi để tìm đúng ngưỡng rồi đi sát dưới nó.
+4. **Dò luật qua `risk.action` và câu lý do.** Khách hàng không còn thấy điểm; chỉ từ hành động và một câu, có tìm lại được ngưỡng không?
+4b. **Vượt ranh giới vai.** Khách hàng gọi `/v2/console/*`, `?scope=all`; đăng ký tên chuyên viên không có mã mời; chuyên viên gọi đường giao dịch.
+4c. **Các dịch vụ mới.** Vay rồi rút, trả nợ quá dư nợ, hóa đơn với mã lạ, báo lừa đảo hàng loạt để hại một tài khoản vô can, mở Khóa khẩn cấp không có mật khẩu.
 5. **Khóa người khác.** Sai mật khẩu 5 lần khóa một tên 15 phút. Khóa được bao nhiêu người, trong bao lâu?
 6. **Cookie thiết bị.** "Thiết bị lạ" dựa vào cookie `nhip_an_device`. Xóa, sao chép hoặc giả cookie này thì sao?
 7. **Tranh chấp và gửi lại.** Hai phiên của cùng một người, hai xác nhận cùng lúc, dùng lại `Idempotency-Key`, dùng OTP của lệnh này cho lệnh khác.

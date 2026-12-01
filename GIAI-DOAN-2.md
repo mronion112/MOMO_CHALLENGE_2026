@@ -2,6 +2,8 @@
 
 Soạn 11:20 ngày 01/12/2026, nối tiếp [NGAN-HANG-SO.md](NGAN-HANG-SO.md). Ba thay đổi: tách hẳn ứng dụng khách hàng và ứng dụng giám sát; phát hiện hành vi chạy nền ở phía khách hàng; trang chủ có đủ dịch vụ như một ứng dụng ngân hàng. Tài liệu này là hợp đồng chung cho ba lane; chỗ nào lệch thì nêu trong báo cáo.
 
+> **Trạng thái 11:50 ngày 01/12.** Cả năm gói P2-A1, A2, B1, C1, C2 và phần của Fable đã xong, nằm trên `main` (commit `749fcbe`). Mười bộ test qua; `scripts/redteam.mjs` đạt 15 kịch bản tấn công và 4 lành tính. Đã xem trên trình duyệt với máy chủ dev: trang chủ 12 dịch vụ, vay 5 triệu (dư nợ 5.150.000 ₫), tra hóa đơn, các màn Quét QR, Nhận tiền, Smart OTP, Khóa khẩn cấp, Báo lừa đảo, Hạn mức; phiên khách hàng bị từ chối ở `/console.html`; đăng ký chuyên viên bằng mã mời; Tổng quan và Hàng chờ của Trung tâm giám sát với dữ liệu thật. Chưa xem: camera quét QR, trả nợ, mở khóa khẩn cấp, các nút hành động của chuyên viên (mới qua kiểm thử mức API), và bản triển khai. Một lỗi tìm thấy khi dùng thử đã sửa: các lượt tự làm mới của Trung tâm giám sát bị ghi vào nhật ký kiểm toán.
+
 ## 1. Hai ứng dụng, hai vai
 
 | | Ứng dụng khách hàng | Ứng dụng giám sát |
