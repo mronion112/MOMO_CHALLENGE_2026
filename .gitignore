@@ -5,5 +5,7 @@ dist/
 .idea/
 
 # Regenerable red-team datasets and per-episode JSON dumps are kept local.
-evaluation/results/redteam-scenarios-*.jsonl
+evaluation/results/redteam-scenarios-*.jsonl*
 evaluation/results/benchmark-*/redteam-benchmark-*.json
+evaluation/results/benchmark-*/redteam-benchmark-*.csv
+evaluation/results/live-demo/
