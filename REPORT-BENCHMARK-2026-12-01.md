@@ -1,6 +1,43 @@
 # Báo cáo benchmark red-team & UI cảnh báo
 
-Ngày chạy: 01/12/2026 · Seed: `20261201` · Engine: `risk-engine-v2`
+Ngày chạy: 01/12/2026 · Seed: `20261201` · Engine chuẩn: `risk-engine-v3` (revision `9bd61f7`). Các mục từ "Tóm tắt kết quả" trở xuống ghi lần chạy `risk-engine-v2` và giữ làm lịch sử.
+
+## Cập nhật engine v3 và kiểm tra độ bền
+
+Thay đổi duy nhất so với v2: `MANY_SESSIONS` giảm từ 30 xuống 20 điểm. Với v2, khách đăng nhập trên điện thoại, laptop và một tab ẩn danh bị đòi OTP ở **mọi** lệnh chuyển; nay số phiên chỉ cộng thêm khi có tín hiệu chiếm tài khoản khác. [Báo cáo runner v3](evaluation/results/benchmark-v3-20261201/redteam-benchmark-20261201-20261201T163946132Z.md)
+
+| Split (episode) | v2 | v3 |
+|---|---|---|
+| Development | Recall 100% · FPR 1,64% | Recall **94,11%** · FPR 1,64% |
+| Validation | 100% mọi chỉ số | 100% mọi chỉ số |
+| Locked test, toàn bộ | TP 434 · FP 0 · TN 870 · FN 435 | Giống v2 |
+| Locked test, fraud scope | 100% | Giống v2 |
+
+Recall dev giảm vì family `multiple-active-sessions` chỉ có tín hiệu số phiên, nên không còn bị hỏi. Đây là đánh đổi có chủ đích. Worker integration vẫn 4/4.
+
+### Độ bền khi đổi điều kiện kịch bản
+
+`npm run benchmark:robustness` chạy lại cùng engine dưới điều kiện khác (10.000 episode mỗi dòng, chỉ fraud-detection scope):
+
+| Điều kiện | v2: dev recall / dev FPR / locked FPR | v3: dev recall / dev FPR / locked FPR | Family bị phá (v3) |
+|---|---|---|---|
+| Mặc định, seed 1, seed 777 | 100% / 1,6–2,1% / 0% | 94,1% / 1,6–2,1% / 0% | – |
+| Tấn công nhỏ và chậm hơn (×0,5) | 88,6% / 1,6% / 0% | 82,7% / 1,6% / 0% | `irregular-automation` bỏ sót 100%, `inbound-then-outbound` 93,6%, `recent-loan-cashout` 54,8% |
+| Thời gian giãn ×3 | 94,1% / 15,9% / 0% | 89,2% / 15,9% / 0% | `long-legitimate-review` báo nhầm 100%, `accessibility-pauses` 90,8% |
+| Mọi giao dịch từ thiết bị quen | 76,5% / 1,6% / 0% | 70,6% / 1,6% / 0% | 4 family chiếm tài khoản bỏ sót 100% |
+| Mọi giao dịch từ thiết bị lạ | 100% / 64,3% / 0% | 100% / 64,3% / 0% | 10 family lành tính báo nhầm 100% |
+| Mọi khách có 3 phiên đăng nhập | 100% / **100%** / **100%** | 94,1% / **23,1%** / **0%** | Đổi mật khẩu/PIN rồi chuyển, máy mới hợp lệ |
+
+Biên điểm: với v2, 9,3% episode có điểm cao nhất cách ngưỡng `step_up` (30) dưới 10 điểm; với v3 là 7,0%.
+
+### Vì sao các số 100% là overfit theo kịch bản
+
+- **Mỗi family hoặc bị phát hiện 100%, hoặc 0%.** Không family nào nằm giữa, vì khoảng giá trị của generator nằm gọn một phía ngưỡng (ví dụ `cadenceCv: 0.015` với ngưỡng 0,05; `msDraftToConfirm` 150–350 ms với ngưỡng 400 ms).
+- **14 trên 31 luật chỉ do đúng một family kích hoạt**, như `MANY_SESSIONS`, `SPEED_SCRIPTED`, `LOAN_THEN_OUT`, `PAYEE_FAN_IN`. Family và luật được viết cho nhau; điểm 100% đo độ phủ của luật trên kịch bản, không đo khả năng tổng quát.
+- **Trọng số sát ngưỡng:** `low-and-slow-evasion` và `unusual-personal-amount` được hỏi ở đúng 30–35 điểm; đổi mật khẩu/PIN rồi chuyển bình thường ở đúng 20, máy mới hợp lệ ở 25. Đổi 5–10 điểm là kết quả lật.
+- **Locked test mỏng:** fraud scope chỉ còn 2 family tấn công, cả hai đã đạt 100% với engine v1. Generator được sửa lỗi `claimedMs` sau khi đã thấy locked test báo nhầm 47,82%, nên split này không còn là hold-out nguyên vẹn. Validation đạt 100% với cả v1, v2 và v3, nên không giúp chọn engine.
+
+Cách trích dẫn: dùng bảng độ bền và locked test toàn bộ (recall 49,94%); chỉ gọi số 100% là "độ phủ luật trên kịch bản tổng hợp". Bước tiếp theo để có hold-out thật: thêm family do người không viết luật soạn, với khoảng giá trị trải qua cả hai phía ngưỡng.
 
 ## Tóm tắt kết quả
 
@@ -94,7 +131,8 @@ Demo account-takeover trên Chromium: chuyển 18.810.000₫ bị tạm khóa; s
 ```bash
 npm run build
 npm run redteam:batch -- --episodes 10000 --seed 20261201
-npm run benchmark:redteam -- --episodes 10000 --seed 20261201 --api-integration --output-dir evaluation/results/benchmark-optimized-20261201
+npm run benchmark:redteam -- --episodes 10000 --seed 20261201 --api-integration --output-dir evaluation/results/benchmark-v3-20261201
+npm run benchmark:robustness
 BROWSER_PATH=/usr/bin/chromium npm run demo:redteam -- --scenario account-takeover --headed --pause-ms 250 --output-dir evaluation/results/live-demo-optimized-20261201/account-takeover-v2
 ```
 

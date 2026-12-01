@@ -6,7 +6,7 @@ Soạn 11:20 ngày 01/12/2026, nối tiếp [NGAN-HANG-SO.md](NGAN-HANG-SO.md). 
 >
 > **Cập nhật 16:45 ngày 01/12.** Sau khối trên: đã xem trên trình duyệt khóa và mở khóa khẩn cấp cùng các nút hành động của chuyên viên (sửa hai lỗi hiển thị trạng thái tài khoản nhận); đã thêm manifest và biểu tượng để cài lên màn hình chính; đã triển khai công khai tại https://techin-bank-sandbox.minh-nguyen-5105.chatgpt.site và đẩy mã lên GitHub. Vẫn chưa xem: camera quét QR, trả nợ trên trình duyệt, máy thật. Trạng thái đầy đủ ở đầu [NGAN-HANG-SO.md](NGAN-HANG-SO.md).
 >
-> **Cập nhật local sau mốc triển khai.** Engine `risk-engine-v2`, benchmark 10.000 episode và màn cảnh báo chuyển tiền được bổ sung trong workspace sau 16:45. Kết quả hiện hành: full locked episode accuracy 74,99% / recall 49,94%; fraud-detection scope 100% episode-level trên 1.086 ca sau exclusions đã nêu; transaction-level recall 37,48% / 50%. Worker integration qua 4/4. Chi tiết, lệnh chạy và ảnh demo ở [REPORT-BENCHMARK-2026-12-01.md](REPORT-BENCHMARK-2026-12-01.md). Đây là kết quả local, không phải xác nhận đã cập nhật site công khai.
+> **Cập nhật sau mốc triển khai.** Engine `risk-engine-v3`, benchmark 10.000 episode và màn cảnh báo chuyển tiền đã được triển khai lên site sandbox tối 01/12. Kết quả hiện hành: full locked episode accuracy 74,99% / recall 49,94%; fraud-detection scope 100% episode-level trên 1.086 ca sau exclusions đã nêu; transaction-level recall 37,48% / 50%. Worker integration qua 4/4. Chi tiết, lệnh chạy và ảnh demo ở [REPORT-BENCHMARK-2026-12-01.md](REPORT-BENCHMARK-2026-12-01.md). Các số 100% là độ phủ luật trên kịch bản tổng hợp; xem bảng độ bền trong báo cáo.
 
 ## 1. Hai ứng dụng, hai vai
 

@@ -92,7 +92,7 @@ Kết quả: `{ engineVersion, score, action, reasons[{code, points, text}], beh
 | | `NEW_CLIENT_NEW_PAYEE` | 35 | Thiết bị lạ và người nhận mới |
 | | `FAILED_LOGINS` | 25 | Từ 5 lần đăng nhập sai trong 24 giờ |
 | | `PIN_RETRIES` | 20 | Sai PIN từ 2 lần trước khi đúng |
-| | `MANY_SESSIONS` | 30 | Từ 3 phiên cùng lúc |
+| | `MANY_SESSIONS` | 20 | Từ 3 phiên cùng lúc; tín hiệu hỗ trợ, một mình không ép OTP (từ v3) |
 | Tự động hóa | `SPEED_FAST` / `SPEED_SCRIPTED` | 50 / 100 | Tạo lệnh tới xác nhận dưới 1,5 giây / dưới 0,4 giây |
 | | `CADENCE_BURST` | 40 | Cách lệnh trước dưới 3 giây |
 | | `CADENCE_REGULAR` | 40 | Năm khoảng cách gần nhất giữa các lệnh đều như máy (hệ số biến thiên dưới 0,05) |
@@ -242,7 +242,7 @@ Hai điều chỉ thấy được trên bản đã triển khai:
 
 ## Cập nhật benchmark local ngày 01/12/2026
 
-Engine hiện tại là `risk-engine-v2`. Trọng số ở bảng luật phía trên là nguồn chuẩn: `CREDENTIAL_CHANGE` 20 điểm, `MANY_SESSIONS` 30 điểm, `AMOUNT_VS_SELF` 30 điểm với ngưỡng 9× trung vị cá nhân (các điều kiện mức tối đa vẫn áp dụng).
+Engine hiện tại là `risk-engine-v3`. Trọng số ở bảng luật phía trên là nguồn chuẩn: `CREDENTIAL_CHANGE` 20 điểm, `MANY_SESSIONS` 20 điểm (v2 là 30, khiến khách có 3 phiên bị hỏi OTP ở mọi lệnh), `AMOUNT_VS_SELF` 30 điểm với ngưỡng 9× trung vị cá nhân (các điều kiện mức tối đa vẫn áp dụng).
 
 Benchmark 10.000 episode, seed `20261201`, giữ family locked test ngoài development/validation:
 

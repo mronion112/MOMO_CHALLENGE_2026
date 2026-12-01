@@ -1,11 +1,11 @@
 # Báo cáo MVP chống giao dịch bất thường
 
-Ngày chạy: 01/12/2026 · Engine: `risk-engine-v2`
+Ngày chạy: 01/12/2026 · Engine: `risk-engine-v3` (v3 chỉ đổi `MANY_SESSIONS` 30 → 20; locked test giống v2, dev recall 94,11%). Kiểm tra độ bền và lý do các số 100% là overfit theo kịch bản ở [REPORT-BENCHMARK-2026-12-01.md](REPORT-BENCHMARK-2026-12-01.md#cập-nhật-engine-v3-và-kiểm-tra-độ-bền).
 
 ## Đã làm
 
 - Tạo benchmark red-team 10.000 episode với seed cố định, gồm 25 nhóm attack, 21 nhóm benign và chia development / validation / locked test theo scenario family.
-- Hiệu chỉnh rule để giảm cảnh báo chỉ do đổi mật khẩu, tăng trọng số cho nhiều phiên đồng thời và phát hiện khoản chuyển lệch mạnh so với lịch sử riêng của tài khoản.
+- Hiệu chỉnh rule để giảm cảnh báo chỉ do đổi mật khẩu, tăng trọng số cho nhiều phiên đồng thời (v3 hạ lại còn 20 điểm vì khách mở 3 phiên bị hỏi OTP ở mọi lệnh) và phát hiện khoản chuyển lệch mạnh so với lịch sử riêng của tài khoản.
 - Sửa sinh telemetry để chỉ báo sai lệch khi kịch bản có số đo client được khai báo tường minh.
 - Thêm cảnh báo tiếng Việt ở giao diện chuyển tiền cho step-up, verify, hold và block. Nội dung báo rõ giao dịch đã chạy chưa và số dư có thay đổi không; không lộ điểm số hay mã rule nội bộ.
 - Giữ nguyên kiểm thử Worker riêng cho takeover, giao dịch bình thường, retry idempotent và confirm đồng thời.
