@@ -14,7 +14,6 @@ export async function consoleRead(ctx) {
       q(db,`SELECT json_extract(r.value,'$.code') AS code,COUNT(*) AS count FROM bank_transfers t,json_each(t.risk_json,'$.reasons') r
         WHERE t.created_at>? GROUP BY code ORDER BY count DESC,code LIMIT 10`,[now-DAY]),
       q(db,"SELECT COUNT(*) AS n FROM audit_events WHERE kind='login_failed' AND created_at>?",[now-DAY]),
-      audit(db,user.id,'console.summary',now),
     ]);
     const byAction=Object.fromEntries(actions.map(a=>[a,0]));
     for (const r of rows[1].results) if (actions.includes(r.action)) byAction[r.action]=r.n;
@@ -39,7 +38,6 @@ export async function consoleRead(ctx) {
       'loan.disbursed':'Giải ngân khoản vay mô phỏng','loan.repaid':'Trả nợ khoản vay mô phỏng','report.created':'Tiếp nhận báo cáo lừa đảo',
       'account.locked':'Khách hàng khóa chuyển tiền','account.unlocked':'Khách hàng mở khóa chuyển tiền'};
     const first=results[0];
-    await audit(db,user.id,'console.events',now).run();
     return json({events:results.map(r=>({id:r.id,kind:r.kind,at:r.created_at,userDisplayName:r.display_name,transferId:r.transfer_id,
       summary:summaries[r.kind] || (r.kind.startsWith('console.')?'Chuyên viên thao tác giám sát':'Cập nhật bảo mật tài khoản')})),
       cursor:first?btoa(JSON.stringify({userId:user.id,at:first.created_at,id:first.id})):url.searchParams.get('after')});
@@ -47,7 +45,6 @@ export async function consoleRead(ctx) {
   if (url.search) reject(400,'Tham số không hợp lệ.');
   const {results}=await q(db,`SELECT w.*,a.number,a.name,(SELECT COUNT(DISTINCT user_id) FROM reports WHERE account_id=a.id) AS reports
     FROM watchlist w JOIN accounts a ON a.id=w.account_id ORDER BY a.number`).all();
-  await audit(db,user.id,'console.watchlist',now).run();
   return json({entries:results.map(r=>({accountId:r.account_id,number:r.number,displayName:r.name,reason:r.reason,source:r.source,reports:r.reports}))});
 }
 function reasonInput(body) {

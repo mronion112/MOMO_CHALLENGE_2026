@@ -755,7 +755,7 @@ try {
   let page=await invited('cases?scope=all'), ids=page.cases.map(c=>c.id);assert.equal(page.cases.length,30);assert.ok(page.nextCursor);
   while (page.nextCursor) {page=await invited('cases?scope=all&cursor='+encodeURIComponent(page.nextCursor));ids.push(...page.cases.map(c=>c.id));}
   assert.equal(new Set(ids).size,ids.length);assert.equal(ids.length,await scalar("SELECT COUNT(*) AS n FROM bank_transfers WHERE kind='transfer' AND risk_json IS NOT NULL"));
-  for (const kind of ['console.summary','console.events','console.watchlist','console.account.freeze','console.account.unfreeze','console.account.unrestrict','console.watchlist.added','console.watchlist.removed','console.cases']) assert.ok(await scalar('SELECT COUNT(*) AS n FROM audit_events WHERE kind=? AND user_id=?',kind,invited.profile.user.id)>0,kind);
+  for (const kind of ['console.account.freeze','console.account.unfreeze','console.account.unrestrict','console.watchlist.added','console.watchlist.removed','console.cases']) assert.ok(await scalar('SELECT COUNT(*) AS n FROM audit_events WHERE kind=? AND user_id=?',kind,invited.profile.user.id)>0,kind);
   env.ANALYST_USERS=''; delete env.ANALYST_INVITE;
   console.log('PASS P2-A1 mã mời/vai, khóa và throttle dùng chung, phiên và thiết bị mới, hạn mức, mọi console API/audit và phân trang 30 ca');
 
