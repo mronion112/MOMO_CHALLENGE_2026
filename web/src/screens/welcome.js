@@ -17,5 +17,6 @@ export function welcome() {
   root.append(el('h1', '', 'Chuyển tiền có thêm một nhịp kiểm tra.'),
     el('p', 'muted', 'TechIn Bank là ngân hàng số mô phỏng. Tài khoản, chuyển tiền và sao kê đều chạy thật; tiền thì không.'), art,
     actions, el('p', 'hint', 'Không dùng mật khẩu bạn đang dùng ở nơi khác. Chỉ dùng tên hư cấu; không cần email hay số điện thoại.'));
+  root.append(el('p','hint','TechIn Bank đo thời gian và nhịp thao tác trong ứng dụng để phát hiện giao dịch bất thường. Không ghi phím bấm, không đọc ứng dụng khác.'));
   return root;
 }

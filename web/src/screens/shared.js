@@ -1,7 +1,7 @@
 import {el,button,field,link,backButton,formError} from '../components.js';
 import {errorMessage} from '../api.js';
 import {meaningful} from '../telemetry.js';
-export function page(title){const root=el('section','stack');if(title!=='Chuyển tiền'&&title!=='Bàn chuyên viên')root.append(backButton(()=>{location.hash='/home';}));root.append(el('h1','',title));return root;}
+export function page(title){const root=el('section','stack');if(title!=='Chuyển tiền')root.append(backButton(()=>{location.hash='/home';}));root.append(el('h1','',title));return root;}
 export function message(root){const n=el('p','field-error');n.setAttribute('role','alert');root.append(n);return n;}
 export function action(root,label,fn,variant='primary'){const b=button(label,async event=>{if(b.disabled)return;if(event.isTrusted)meaningful();b.disabled=true;try{await fn();}catch(e){let n=root.querySelector('[role=alert]');if(!n)n=message(root);formError(root,n,errorMessage(e));}finally{b.disabled=false;}},variant);root.append(b);return b;}
 export function input(root,name,label,type='text',value=''){const f=field({name,label,type});f.input.value=value;root.append(f.node);return f;}

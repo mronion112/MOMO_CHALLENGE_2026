@@ -5,6 +5,7 @@ export function authForm(registering) {
   const root = el('section', 'stack');
   root.append(backButton(()=>navigate('welcome')), el('h1', '', registering ? 'Tạo tài khoản' : 'Đăng nhập'),
     el('p', '', 'Không dùng mật khẩu bạn đang dùng ở nơi khác.'));
+  if(registering) root.append(el('p','notice','TechIn Bank đo thời gian và nhịp thao tác trong ứng dụng để phát hiện giao dịch bất thường. Không ghi phím bấm, không đọc ứng dụng khác.'));
   const form = el('form', 'stack'); form.noValidate = true;
   const fields = {
     username: field({ name: 'username', label: 'Tên đăng nhập', autocomplete: 'username', hint: '3–20 ký tự: a–z, 0–9 hoặc dấu gạch dưới.' }),

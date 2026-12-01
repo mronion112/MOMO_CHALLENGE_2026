@@ -1,7 +1,8 @@
+import {bills,loan,lock,report,limits} from './screens/services.js';
 import {icon} from './icons.js';
-import {analyst} from './screens/analyst.js';
+import {scan, receive, otp} from './screens/payments.js';
 import { startRouter, navigation } from './router.js';
-import { el, loading, empty, button, link } from './components.js';
+import { el, loading, empty, button } from './components.js';
 import { welcome } from './screens/welcome.js';
 import { login } from './screens/login.js';
 import { register } from './screens/register.js';
@@ -17,25 +18,27 @@ import { notifications } from './screens/notifications.js';
 import { settings } from './screens/settings.js';
 const main = document.getElementById('main');
 const nav = document.getElementById('navigation');
-const analystLink=link('Bàn chuyên viên','analyst','text');analystLink.classList.add('desktop-analyst');analystLink.hidden=true;document.querySelector('.site-header').append(analystLink);
-const screens = { analyst, welcome, login, register, home, transfer, history, beneficiaries, topup, notifications, settings };
+const screens = { bills, loan, lock, report, limits, scan, receive, otp, welcome, login, register, home, transfer, history, beneficiaries, topup, notifications, settings };
 const titles = Object.fromEntries([...navigation.map(([route, label]) => [route, label]), ['topup', 'Nạp thử'], ['beneficiaries', 'Danh bạ']]);
 const navLinks = navigation.map(([route, label, symbol]) => {
   const anchor = el('a'); anchor.href = `#/${route}`; anchor.setAttribute('aria-label',label);
   const glyph = icon(route);
   anchor.append(glyph, el('span', '', label)); nav.append(anchor); return [route, anchor];
 });
+let cleanup=null;
 let generation = 0, started = false, hadSession = false, sessionExpired = false;
 sessionStorage.removeItem('nhip-an-bank-mock');
 window.addEventListener('bank-logged-out', () => { hadSession=false; sessionExpired=false; telemetry.reset(); });
 window.addEventListener('bank-session-expired', () => {
   if (!hadSession) return;
   hadSession = false; sessionExpired = true; ++generation;
-  telemetry.reset(); nav.hidden = true; analystLink.hidden = true;
+  cleanup?.();cleanup=null;
+  telemetry.reset(); nav.hidden = true;
   main.replaceChildren(); location.replace('#/welcome');
 });
 async function render(route) {
-  const current = ++generation; document.body.classList.toggle('analyst-view',route==='analyst');
+  const current = ++generation;
+  cleanup?.(); cleanup=null;
   telemetry.setPhase(null);
   telemetry.setAuxiliary(false);
   telemetry.setBusy(false);
@@ -44,7 +47,8 @@ async function render(route) {
     if (error.status !== 401) { main.replaceChildren(empty('Chưa kiểm tra được phiên', error.message)); return; }
   }
   if (current !== generation) return;
-  nav.hidden = !session; analystLink.hidden = !session;
+  if(session?.role==='analyst'){location.replace('/console.html');return;}
+  nav.hidden = !session;
   hadSession = !!session;
   if(session) updateUnread(session.unread);
   if(session) sessionExpired=false;
@@ -59,7 +63,8 @@ async function render(route) {
   main.replaceChildren(loading()); main.setAttribute('aria-busy', 'true');
   try {
     const screen = await (screens[route] ? screens[route]() : comingSoon(titles[route]));
-    if (generation !== current) return;
+    if (generation !== current) { screen.dispose?.(); return; }
+    cleanup=screen.dispose;
     if(route === 'welcome' && sessionExpired) screen.prepend(el('p','notice','Phiên đã hết hạn'));
     main.replaceChildren(screen); main.scrollTop=0;
     document.title = `${screen.querySelector('h1')?.textContent || 'TechIn Bank'} · TechIn Bank sandbox`;

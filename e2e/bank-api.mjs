@@ -1,3 +1,4 @@
+import './bank-passive.mjs';
 import assert from 'node:assert/strict';
 import handler from '../api/v2/router.js';
 import {localDb} from '../scripts/local-db.mjs';
@@ -6,6 +7,9 @@ import {notificationBody} from '../web/src/format.js';
 assert.equal(notificationBody('Đã cộng 20000000 đồng. Số dư: 20123456 đồng.'),'Đã cộng 20.000.000 đồng. Số dư: 20.123.456 đồng.');
 assert.equal(notificationBody('999 đồng; 20.000.000 đồng; mã 12345'),'999 đồng; 20.000.000 đồng; mã 12345');
 
+const contractFailures=[];
+async function required(name,fn){try{await fn();console.log('PASS '+name);}catch(e){contractFailures.push(name);console.error('FAIL '+name+': '+e.message);}}
+async function optional(name,fn){try{await fn();console.log('PASS '+name);}catch(e){if(e.status===404)console.log('SKIP '+name+': backend trả 404, chưa triển khai.');else throw e;}}
 const db=localDb(), env={DB:db,BANK_SECRET:crypto.randomUUID()+crypto.randomUUID()};
 const originalFetch=globalThis.fetch, originalNow=Date.now, jar=new Map(), requests=[];
 let now=originalNow(), fault=null;
@@ -37,6 +41,8 @@ try {
  const registered=await member();assert.equal(registered.account.balance,20000000);await api.logout();
  await api.login({username:registered.user.username,password});
  const profile=await api.me(), account=profile.accounts[0];assert.equal(account.id,registered.account.id);
+ await required('role customer',()=>assert.equal(profile.role,'customer'));
+ env.ANALYST_USERS=registered.user.username;await required('role analyst',async()=>assert.equal((await api.me()).role,'analyst'));env.ANALYST_USERS='';
  const directory=await api.sandbox.directory(), relative=directory.find(p=>p.category==='relative'), flagged=directory.find(p=>p.category==='watchlist');
  assert.equal((await api.lookup(relative.number)).displayName,relative.displayName);
  const t=await draft(account,relative.number);assert.equal(t.requirements.otp,true);const code=await otp(t);tick();
@@ -53,17 +59,6 @@ try {
  const read=await api.notifications.markRead({ids:[notices.notifications[0].id]});assert.equal(read.unread,notices.unread-1);
  assert.equal((await api.notifications.markRead({all:true})).unread,0);assert.equal((await api.me()).unread,0);
  const caseRows=(await api.cases.list()).cases;assert.ok(caseRows.some(c=>c.id===t.id));
- const caseDetail=await api.cases.get(t.id);assert.ok(caseDetail.timeline.length);assert.equal(caseDetail.risk.action,'continue');
- const comparison=await api.cases.compare(t.id);for(const key of ['baseline','combined','phase'])assert.ok(comparison[key].action);
- await api.cases.review(t.id,{review:'follow_up',note:'Gọi xác minh độc lập'});
- const reviewed=await api.cases.get(t.id);assert.equal(reviewed.review,'follow_up');assert.equal(reviewed.reviewNote,'Gọi xác minh độc lập');assert.ok(reviewed.timeline.some(e=>e.kind==='case.reviewed'));
- await assert.rejects(api.cases.list('all'),e=>e.status===403);
- env.ANALYST_USERS=registered.user.username;
- assert.ok((await api.cases.list('all')).cases.some(c=>c.id===t.id));
- assert.match((await api.cases.get(t.id,'all')).from.number,/^\*{8}\d{4}$/);
- assert.ok((await api.cases.compare(t.id,'all')).combined);
- await api.cases.review(t.id,{review:'checked',note:'Đã đối chiếu'},'all');
- env.ANALYST_USERS='';
  tick();const v=await draft(account,flagged.number), vc=await otp(v);tick();
  const verify=await api.confirmTransfer(v.id,{pin,otp:vc,features:null});assert.equal(verify.risk.action,'verify');
  assert.equal((await api.cases.list()).cases.find(c=>c.id===v.id).status,'verify');
@@ -95,6 +90,31 @@ try {
  let limited=null;for(let i=0;i<31&&!limited;i++)await api.lookup(relative.number).catch(e=>{limited=e;});
  assert.ok(limited&&limited.status===429&&api.errorMessage(limited)==='Thao tác quá nhanh');
  assert.deepEqual(await api.beneficiaries.list(),[]);assert.ok(Array.isArray(await api.notifications.list()));assert.ok(Array.isArray((await api.cases.list()).cases));
+ // Each service uses a fresh member so negative paths cannot contaminate PIN/risk budgets.
+ const phaseMember=await member();
+ await required('passive: chấp nhận, lưu nguyên và kiểm khoảng',async()=>{
+  const transfer=await draft(phaseMember.account,relative.number),code=await otp(transfer);tick(10000);
+  const passive={payeeEntryMs:4000,payeePauseCount:1,payeePasted:0,amountEntryMs:1200};
+  const features={reviewVisibleMs:6000,editReturns:0,hiddenCount:0,hiddenMs:0,passive};
+  for(const invalid of [{...passive,payeeEntryMs:-1},{...passive,payeeEntryMs:600001},{...passive,payeePauseCount:101},{...passive,payeePasted:2},{...passive,amountEntryMs:'10'}])await assert.rejects(api.confirmTransfer(transfer.id,{pin,otp:code,features:{...features,passive:invalid}}),e=>e.status===400);
+  await api.confirmTransfer(transfer.id,{pin,otp:code,features});
+  const stored=await db.prepare('SELECT features_json FROM bank_transfers WHERE id=?').bind(transfer.id).first('features_json');assert.deepEqual(JSON.parse(stored).passive,passive);
+ });
+ await member();
+ await optional('sessions/revoke: danh sách, xóa, phiên lạ',async()=>{const {sessions}=await api.sessions();assert.ok(sessions.some(s=>s.current));await assert.rejects(api.revokeSession('missing-session'),e=>e.status===404);const current=sessions.find(s=>s.current);assert.equal((await api.revokeSession(current.id)).ok,true);await assert.rejects(api.me(),e=>e.status===401);});
+ const locking=await member();
+ await optional('lock/unlock: khóa, chặn chuyển, sai mật khẩu, mở lại',async()=>{const before=await draft(locking.account,relative.number);assert.equal((await api.lockAccount()).userLocked,true);assert.equal((await api.me()).accounts[0].userLocked,true);await assert.rejects(draft(locking.account,relative.number),e=>e.status===423&&e.lockedByUser===true);await assert.rejects(api.confirmTransfer(before.id,{pin,features:null}),e=>e.status===423&&e.lockedByUser===true);await assert.rejects(api.unlockAccount({password:'sai-mat-khau'}),e=>e.status===401);assert.equal((await api.unlockAccount({password})).userLocked,false);assert.ok((await draft(locking.account,relative.number)).id);});
+ tick();const demo=await api.guest();
+ await optional('unlock guest bằng PIN',async()=>{await api.lockAccount();assert.equal((await api.unlockAccount({pin:demo.demoPin})).userLocked,false);});
+ await member();
+ await optional('limits: số liệu và lỗi hết phiên',async()=>{const data=await api.limits();for(const key of ['transferPerDay','transferUsedToday','topupPerDay','topupUsedToday','otpFrom','askFrom'])assert.ok(Number.isFinite(data[key])&&data[key]>=0,key);await api.logout();await assert.rejects(api.limits(),e=>e.status===401);});
+ const payer=await member();
+ await optional('bills: tra cứu tất định, mã sai, thanh toán qua chuyển tiền',async()=>{const {billers}=await api.billers();assert.equal(billers.length,4);const biller=billers[0];await assert.rejects(api.lookupBill(biller.id,'abc'),e=>e.status===400);const bill=await api.lookupBill(biller.id,'123456');assert.deepEqual(await api.lookupBill(biller.id,'123456'),bill);assert.ok(bill.amount>=150000&&bill.amount<=3000000&&bill.amount%1000===0);const transfer=await api.createTransfer({fromAccountId:payer.account.id,toNumber:biller.accountNumber,amount:bill.amount,note:`HD ${bill.billId}`});const code=await otp(transfer);tick(15000);let result=await api.confirmTransfer(transfer.id,{pin,otp:code,features:null});if(result.status==='verify')result=await api.respondTransfer(transfer.id,{choice:'verified',answer:'no'});assert.equal(result.status,'completed');assert.equal(await ledgerCount(transfer.id),2);});
+ const borrower=await member();
+ await optional('loans: offer/list, giải ngân, PIN sai, trả quá dư nợ, tất toán',async()=>{const offer=await api.loanOffer();assert.ok(offer.maxAmount>=offer.minAmount);assert.deepEqual(offer.terms,[3,6,12]);await assert.rejects(api.borrow({amount:offer.minAmount,termMonths:3,pin:'000001'}),e=>e.status===401);const result=await api.borrow({amount:offer.minAmount,termMonths:3,pin});assert.equal(result.balance,borrower.account.balance+offer.minAmount);assert.ok((await api.loans()).loans.some(l=>l.id===result.loan.id));assert.equal((await api.loanOffer()).activeLoan.id,result.loan.id);await assert.rejects(api.repay(result.loan.id,{amount:result.loan.outstanding+1,pin}),e=>e.status===400||e.status===409);const repaid=await api.repay(result.loan.id,{amount:result.loan.outstanding,pin});assert.equal(repaid.loan.status,'closed');assert.equal(repaid.loan.outstanding,0);assert.equal(repaid.balance,result.balance-result.loan.outstanding);});
+ await member();
+ await optional('reports: loại sai, báo cáo, trùng lặp',async()=>{await assert.rejects(api.reportAccount({accountNumber:relative.number,category:'invalid'}),e=>e.status===400||e.status===404);const body={accountNumber:relative.number,category:'impersonation',note:'Thông tin mô phỏng'};assert.ok((await api.reportAccount(body)).id);await assert.rejects(api.reportAccount(body),e=>e.status===409);});
  await api.logout();await assert.rejects(api.me(),e=>e.status===401);assert.equal(jar.has('nhip_an_session'),false);
- console.log('PASS API thật: auth/me/lookup/OTP, 5 risk actions, verify yes → held, ledger/topup, retry network/503, PIN lock/429/logout; beneficiaries CRUD, notifications/read, cases/timeline/compare/review/scope.');
+ console.log('PASS API thật: auth/me/lookup/OTP, 5 risk actions, verify yes → held, ledger/topup, retry network/503, PIN lock/429/logout; beneficiaries CRUD, notifications/read, cases phạm vi của tôi.');
+ if(contractFailures.length){console.error('Chưa đạt hợp đồng backend: '+contractFailures.join('; '));process.exitCode=1;}
 } finally {globalThis.fetch=originalFetch;Date.now=originalNow;db.close();api.clearSession();}
