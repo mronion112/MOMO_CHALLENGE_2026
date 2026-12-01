@@ -18,6 +18,13 @@ try {
       assert.equal(response.headers.get('content-security-policy'),"default-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'");
       assert.ok((await response.text()).length>100);
     }
+    const manifest=await (await fetch(origin+'/manifest.webmanifest')).json();
+    assert.equal(manifest.display,'standalone');
+    for (const {src} of manifest.icons) {
+      const png=await fetch(origin+src);
+      assert.equal(png.headers.get('content-type'),'image/png');
+      assert.deepEqual([...new Uint8Array(await png.arrayBuffer()).subarray(0,8)],[137,80,78,71,13,10,26,10]);
+    }
     async function call(path,body,expected=200,extra={}) {
       const response=await fetch(origin+'/v2/'+path,{method:body===undefined?'GET':'POST',
         headers:{Origin:origin,Cookie:[...jar].map(([k,v])=>`${k}=${v}`).join('; '),
