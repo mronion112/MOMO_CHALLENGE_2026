@@ -83,7 +83,7 @@ public final class WalletActivity extends Activity {
         ScrollView scroll = new ScrollView(this); scroll.setFillViewport(true); scroll.setBackgroundColor(BG);
         page = new LinearLayout(this); page.setOrientation(LinearLayout.VERTICAL); page.setPadding(dp(24),dp(26),dp(24),dp(28));
         page.setFocusableInTouchMode(true); scroll.addView(page); setContentView(scroll);
-        text(View.NO_ID,"NHỊP AN   /   VÍ MÔ PHỎNG",14,true);
+        text(View.NO_ID,"TECHIN BANK   /   VÍ MÔ PHỎNG",14,true);
         if (flow.status != Journey.Status.DRAFT) { result(); return; }
         if (flow.invoice) {
             text(R.id.step_title,"Hóa đơn học phí mẫu",30,true);
