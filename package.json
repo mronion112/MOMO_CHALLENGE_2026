@@ -3,7 +3,10 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "node scripts/build.mjs"
+    "build": "node scripts/build.mjs",
+    "redteam:batch": "node scripts/redteam-batch.mjs",
+    "benchmark:redteam": "node scripts/benchmark-redteam.mjs",
+    "demo:redteam": "node e2e/redteam-live-demo.mjs"
   },
   "devDependencies": {
     "esbuild": "^0.28.2"
