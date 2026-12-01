@@ -173,15 +173,10 @@ try {
   const step=await member(); await slow(step,relative,1000); tick(5000);
   await step('me/password',{current:password,next:'mat-khau-thay-doi-de-thu'});
   const stepping=await draft(step,relative,1000); assert.equal(stepping.requirements.otp,false); tick(2000);
-  const stepResult=await confirm(step,stepping);
-  assert.equal(stepResult.status,'draft'); assert.equal(stepResult.risk.action,'step_up'); assert.equal(stepResult.requirements.otp,true);
-  assert.equal(await countLedger(stepping),0);
-  assert.equal(await scalar('SELECT risk_json AS n FROM bank_transfers WHERE id=?',stepping.id),null);
-  const stepCode=await code(step,stepping); tick(2000);
-  const stepped=await confirm(step,stepping,stepCode);
-  assert.equal(stepped.status,'completed'); assert.equal(stepped.risk.action,'step_up');
+  const stepped=await confirm(step,stepping);
+  assert.equal(stepped.status,'completed'); assert.equal(stepped.risk.action,'continue');
   assert.equal(await countLedger(stepping),2);
-  console.log('PASS đủ continue / step_up / verify / hold / block, block khóa create và confirm');
+  console.log('PASS continue / verify / hold / block; credential change alone stays low-friction and block locks create/confirm');
 
   const patch=(c,path,body,status=200,key) => c(path,body,status,key,{},'PATCH');
   const remove=(c,path,status=200,key) => c(path,{},status,key,{},'DELETE');

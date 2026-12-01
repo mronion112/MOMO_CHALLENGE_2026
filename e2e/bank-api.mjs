@@ -78,8 +78,7 @@ try {
  tick();const lost=await draft(account,relative.number);tick();const payload={pin,features:null};fault={path:`/v2/transfers/${lost.id}/confirm`,mode:'network'};
  await assert.rejects(api.confirmTransfer(lost.id,payload),e=>e.status===0);const key=requests.at(-1).headers['Idempotency-Key'];assert.equal((await api.confirmTransfer(lost.id,payload)).status,'completed');assert.equal(requests.at(-1).headers['Idempotency-Key'],key);assert.equal(await ledgerCount(lost.id),2);
  await api.changePassword({current:password,next:password+'-moi'});tick();const step=await draft(account,relative.number);assert.equal(step.requirements.otp,false);tick(2000);
- const stepped=await api.confirmTransfer(step.id,{pin,features:null});assert.equal(stepped.status,'draft');assert.equal(stepped.risk.action,'step_up');assert.equal(stepped.requirements.otp,true);
- const sc=await otp(step);tick(2000);assert.equal((await api.confirmTransfer(step.id,{pin,otp:sc,features:null})).status,'completed');
+ const stepped=await api.confirmTransfer(step.id,{pin,features:null});assert.equal(stepped.status,'completed');assert.equal(stepped.risk.action,'continue');
  const fast=await member();const h=await draft(fast.account,relative.number),hc=await otp(h);tick(100);assert.equal((await api.confirmTransfer(h.id,{pin,otp:hc,features:null})).risk.action,'hold');
  const b=await draft(fast.account,relative.number),bc=await otp(b);tick(100);const blocked=await api.confirmTransfer(b.id,{pin,otp:bc,features:null});assert.equal(blocked.risk.action,'block');assert.equal(blocked.status,'held');
  await assert.rejects(draft(fast.account,relative.number),e=>e.status===423&&e.restrictedUntil===blocked.restrictedUntil&&api.errorMessage(e).includes('Mở lại lúc'));

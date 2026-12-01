@@ -14,7 +14,7 @@ import { assess } from './index.js';
  * windows below are the calibration knobs; replace with fitted weights once labelled
  * sandbox attacks exist (see scripts/redteam.mjs for the scenarios they were set on).
  */
-export const ENGINE_VERSION = 'risk-engine-v1';
+export const ENGINE_VERSION = 'risk-engine-v2';
 
 const MIN = 60000;
 const DAY = 86400000;
@@ -77,7 +77,8 @@ const RULES = [
     () => 'Số tài khoản người nhận mới được gõ ngắt quãng nhiều lần, giống khi đang nghe người khác đọc.'],
   ['PAYEE_FAN_IN', 40, f => ge(f.payee.distinctSenders24h, 5) && lt(f.payee.accountAgeMs, 7 * DAY),
     f => `Tài khoản nhận mới mở và đã nhận tiền từ ${f.payee.distinctSenders24h} người khác nhau trong 24 giờ.`],
-  ['CREDENTIAL_CHANGE', 30,
+  // A credential change is a supporting signal; by itself it should not force OTP.
+  ['CREDENTIAL_CHANGE', 20,
     f => lt(f.session.msSincePasswordChange, 30 * MIN) || lt(f.session.msSincePinChange, 30 * MIN),
     () => 'Mật khẩu hoặc PIN vừa được đổi trong 30 phút qua.'],
   ['FAILED_LOGINS', 25, f => ge(f.session.failedLogins24h, 5),
@@ -88,7 +89,7 @@ const RULES = [
     () => 'Phiên đăng nhập từ trình duyệt hoặc mạng chưa từng thấy ở tài khoản này.'],
   ['NEW_CLIENT_NEW_PAYEE', 35, f => f.session.newClient === true && f.payee.isNew === true && ge(f.sender.completedCount, 1),
     () => 'Thiết bị lạ chuyển cho người nhận mới.'],
-  ['MANY_SESSIONS', 15, f => ge(f.session.activeSessions, 3),
+  ['MANY_SESSIONS', 30, f => ge(f.session.activeSessions, 3),
     f => `Tài khoản đang mở ${f.session.activeSessions} phiên cùng lúc.`],
   ['SPEED_FAST', 50, f => lt(f.transfer.msDraftToConfirm, 1500) && ge(f.transfer.msDraftToConfirm, 400),
     f => `Từ tạo lệnh tới xác nhận chỉ ${f.transfer.msDraftToConfirm} ms, nhanh hơn thao tác tay.`],
@@ -100,8 +101,8 @@ const RULES = [
     () => 'Các lệnh gần đây cách nhau đều như máy.'],
   ['TELEMETRY_MISMATCH', 40, f => num(f.telemetry.claimedMs) && num(f.transfer.msDraftToConfirm) && f.telemetry.claimedMs > f.transfer.msDraftToConfirm + 2000,
     f => `Số đo thao tác gửi lên (${f.telemetry.claimedMs} ms) dài hơn thời gian máy chủ đo được (${f.transfer.msDraftToConfirm} ms).`],
-  ['AMOUNT_VS_SELF', 20,
-    f => f.payee.isNew === true && ge(f.sender.completedCount, 5) && f.transfer.amount > 5 * f.sender.medianAmount && f.transfer.amount > f.sender.maxAmount && f.transfer.amount <= 20 * f.sender.medianAmount,
+  ['AMOUNT_VS_SELF', 30,
+    f => f.payee.isNew === true && ge(f.sender.completedCount, 5) && f.transfer.amount > 9 * f.sender.medianAmount && f.transfer.amount > f.sender.maxAmount && f.transfer.amount <= 20 * f.sender.medianAmount,
     f => `Số tiền gấp ${Math.round(f.transfer.amount / f.sender.medianAmount)} lần mức thường chuyển của tài khoản này.`],
   ['AMOUNT_VS_SELF_HIGH', 35,
     f => f.payee.isNew === true && ge(f.sender.completedCount, 5) && f.transfer.amount > 20 * f.sender.medianAmount && f.transfer.amount > f.sender.maxAmount,

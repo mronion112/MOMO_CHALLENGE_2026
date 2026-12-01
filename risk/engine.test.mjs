@@ -45,7 +45,8 @@ for (const benign of [
 ]) assert.equal(run(benign).action, 'continue', JSON.stringify(benign));
 
 // The existing context and behaviour policy still decides the TechIn Bank question.
-const newHigh = run({ transfer: { amount: 6000000 }, payee: { isNew: true } });
+const newHigh = run({ transfer: { amount: 6000000 }, payee: { isNew: true },
+  sender: { medianAmount: 900000, maxAmount: 10000000 } });
 assert.equal(newHigh.action, 'verify');
 assert.equal(newHigh.reasons[0].code, 'CONTEXT_OR_BEHAVIOR');
 const flagged = run({ payee: { flagged: true } });
@@ -56,16 +57,27 @@ const fidgety = run({ transfer: { amount: 2000000 }, payee: { isNew: true } },
 assert.equal(fidgety.action, 'verify');
 assert.equal(fidgety.behavior.coverage, 'sufficient');
 
+// Credential changes support a decision, but do not create friction on their own.
+const credentialOnly = run({ session: { msSincePasswordChange: 5 * MIN } });
+assert.equal(credentialOnly.score, 20);
+assert.equal(credentialOnly.action, 'continue');
+// Several live sessions and a strong deviation from the sender's own history are actionable.
+assert.equal(run({ session: { activeSessions: 3 } }).action, 'step_up');
+assert.equal(run({ transfer: { amount: 3550000 }, payee: { isNew: true },
+  sender: { completedCount: 12, medianAmount: 180000, maxAmount: 700000 } }).action, 'step_up');
+
 // Account takeover: unfamiliar client, credentials just changed, new payee, balance emptied.
 const takeover = run({ transfer: { amount: 19000000 }, payee: { isNew: true },
   session: { newClient: true, msSincePasswordChange: 5 * MIN } });
 assert.equal(takeover.action, 'block');
 for (const code of ['CONTEXT_OR_BEHAVIOR', 'CREDENTIAL_CHANGE', 'NEW_CLIENT', 'NEW_CLIENT_NEW_PAYEE', 'DRAIN_SINGLE']) assert.ok(codes(takeover).includes(code), code);
 // The quiet version of the same attack (under every amount limit) still gets the question...
-const quietTakeover = run({ transfer: { amount: 4900000 }, payee: { isNew: true }, session: { newClient: true } });
+const quietTakeover = run({ transfer: { amount: 4900000 }, payee: { isNew: true }, session: { newClient: true },
+  sender: { medianAmount: 900000, maxAmount: 10000000 } });
 assert.equal(quietTakeover.action, 'verify');
 // ...and repeating it is caught by the day window, not the single transfer.
 const secondSlice = run({ transfer: { amount: 4900000 }, payee: { isNew: true }, session: { newClient: true },
+  sender: { medianAmount: 900000, maxAmount: 10000000 },
   velocity: { out1h: 1, out24h: 2, nearThreshold24h: 2, newPayees24h: 1, sumOut1h: 4900000 } });
 assert.equal(secondSlice.action, 'hold');
 assert.ok(codes(secondSlice).includes('STRUCTURING_NEAR_LIMIT'));
