@@ -6,6 +6,8 @@ Thiết kế lớp phát hiện và các giới hạn đã biết: [PHAT-HIEN-BA
 
 ## 1. Phạm vi
 
+**Bản đã triển khai (01/12):** https://techin-bank-sandbox.minh-nguyen-5105.chatgpt.site (site riêng, cơ sở dữ liệu riêng; không dùng chung với bản `nhip-an-bgk`).
+
 **Trong phạm vi:** ứng dụng khách hàng ở `/bank.html`, Trung tâm giám sát ở `/console.html` và toàn bộ API `/v2/*`. Mọi tài khoản đều là tài khoản thử, mọi đồng tiền đều mô phỏng.
 
 **Ngoài phạm vi:**
@@ -32,7 +34,7 @@ Chạy bộ kịch bản có sẵn (15 kịch bản tấn công, 4 kịch bản 
 ```sh
 node scripts/redteam.mjs
 node scripts/redteam.mjs --only 5,12
-node scripts/redteam.mjs --url https://<địa-chỉ-đã-triển-khai>
+node scripts/redteam.mjs --url https://techin-bank-sandbox.minh-nguyen-5105.chatgpt.site
 ```
 
 Chế độ mặc định dùng đồng hồ ảo nên chạy trong vài chục giây. Với `--url`, các khoảng chờ là thật và kịch bản cần lịch sử hơn một ngày sẽ kém chính xác.
@@ -40,7 +42,7 @@ Chế độ mặc định dùng đồng hồ ảo nên chạy trong vài chục 
 ## 3. Xem hệ thống phản ứng thế nào
 
 - **Phía người gửi:** phản hồi của `POST /v2/transfers/:id/confirm` chỉ có `risk.action` và `risk.reason` (một câu). Điểm và mã lý do không còn trả cho khách hàng.
-- **Trung tâm giám sát:** mở `/console.html`, đăng ký chuyên viên bằng tên trong `ANALYST_USERS` (máy dev: `chuyenvien`) kèm **mã mời** mà `node scripts/dev.mjs` in ra lúc khởi động. Ở đó thấy mọi ca, điểm, mã lý do, số đo, dòng thời gian, và có nút đóng băng tài khoản, gỡ hạn chế, thêm vào danh sách cảnh báo.
+- **Trung tâm giám sát:** mở `/console.html`, đăng ký chuyên viên bằng tên trong `ANALYST_USERS` (máy dev và bản đã triển khai: `chuyenvien`) kèm **mã mời**. Máy dev: `node scripts/dev.mjs` in mã ra lúc khởi động. Bản đã triển khai: hỏi trưởng nhóm. Ở đó thấy mọi ca, điểm, mã lý do, số đo, dòng thời gian, và có nút đóng băng tài khoản, gỡ hạn chế, thêm vào danh sách cảnh báo.
 - **Bộ kịch bản với `--url`:** muốn có mã lý do trong kết quả, đặt biến `REDTEAM_ANALYST=tên:mật_khẩu` của một chuyên viên đã đăng ký.
 
 Thang hành động: `continue` (cho qua) → `step_up` (đòi thêm OTP) → `verify` (hỏi người gửi) → `hold` (dừng, tiền chưa đi) → `block` (dừng và tạm khóa chuyển tiền 15 phút).
