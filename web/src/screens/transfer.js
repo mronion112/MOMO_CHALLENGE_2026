@@ -60,7 +60,7 @@ export async function transfer(){
    const p=pinBoxes(body,pin,value=>{pin=value;});
    action(body,'Xác nhận PIN',()=>run(async()=>{if(!/^\d{6}$/.test(pin)){p.setError('PIN cần đúng 6 chữ số.');return;}if(draft.requirements.otp){await api.requestOtp(draft.id);go(4);}else await confirm();}));
   }else if(stage===4){
-   const stateIcon=el('div','result-icon risk-step_up');stateIcon.append(icon('step_up'));body.append(stateIcon,el('h2','','Xác nhận OTP'));if(outcome?.risk?.action==='step_up')body.append(el('p','notice',outcome.risk.reason||outcome.risk.reasons?.[0]?.text||'TechIn Bank cần thêm một bước xác nhận'));
+   const stateIcon=el('div','result-icon risk-step_up');stateIcon.append(icon('step_up'));body.append(stateIcon,el('h2','','Xác nhận OTP'));if(outcome?.risk?.action==='step_up')body.append(riskAlert('step_up','Cần xác nhận bổ sung','Giao dịch cần thêm một bước bảo vệ',outcome.risk.reason||outcome.risk.reasons?.[0]?.text||'TechIn Bank cần thêm một bước xác nhận','Tiền chưa được chuyển.'));
    const o=input(body,'otp','OTP 6 số','text',otp);o.input.maxLength=6;o.input.inputMode='numeric';o.input.addEventListener('input',()=>{otp=o.input.value;});
    const inbox=el('section','card stack');inbox.append(el('h3','','Hộp OTP mô phỏng'));body.append(inbox);
    const refresh=async()=>{const rows=await api.sandbox.otpInbox();if(!inbox.isConnected)return;inbox.replaceChildren(el('h3','','Hộp OTP mô phỏng'));for(const row of rows.filter(r=>r.transferId===draft.id))inbox.append(el('p','',`${row.code} · hết hạn ${dateTime(row.expiresAt)}`));};
@@ -70,20 +70,30 @@ export async function transfer(){
   if(root.isConnected){const heading=body.querySelector('h2')||root.querySelector('h1');heading.tabIndex=-1;heading.focus({preventScroll:true});}
  }
  function renderResult(){
-  telemetry.setPhase(null);const t=outcome;const state=t.status==='completed'?'continue':t.risk?.action==='block'?'block':t.status==='held'?'hold':'verify';const stateIcon=el('div',`result-icon risk-${state}`);stateIcon.append(icon(state));body.append(stateIcon);
-  if(t.status!=='verify'&&(t.risk?.reason||t.risk?.reasons?.[0]?.text))body.append(el('p','notice',t.risk.reason||t.risk.reasons[0].text));
-  if(t.status==='completed'){body.append(el('h2','','Chuyển tiền hoàn tất'),el('p','',`Số dư mới: ${money(t.balance)}`));}
-  else if(t.status==='held'&&t.risk?.action!=='block'){body.append(el('h2','','Đã dừng để kiểm tra — tiền chưa rời tài khoản'),el('p','','Hãy tự gọi kênh chính thức của ngân hàng hoặc đơn vị liên quan; không dùng số do người đang yêu cầu chuyển tiền cung cấp.'));}
-  else if(t.risk?.action==='block'){body.append(el('h2','','Tạm khóa chuyển tiền'),el('p','',`Có dấu hiệu cần bảo vệ tài khoản. Có thể thử lại sau ${dateTime(t.restrictedUntil)}.`));}
+  telemetry.setPhase(null);const t=outcome;
+  if(t.status==='completed'){const stateIcon=el('div','result-icon risk-continue');stateIcon.append(icon('continue'));body.append(stateIcon,el('h2','','Chuyển tiền hoàn tất'),el('p','',`Số dư mới: ${money(t.balance)}`));}
+  else if(t.status==='held'&&t.risk?.action!=='block'){
+   body.append(riskAlert('hold','Giao dịch đang được giữ','Đã dừng để kiểm tra — tiền chưa rời tài khoản',t.risk?.reason||t.risk?.reasons?.[0]?.text||'Cần kiểm tra thêm trước khi tiếp tục.','Số dư không thay đổi.'),el('p','','Hãy tự gọi kênh chính thức của ngân hàng hoặc đơn vị liên quan; không dùng số do người đang yêu cầu chuyển tiền cung cấp.'));
+  }
+  else if(t.risk?.action==='block'){
+   body.append(riskAlert('block','Tạm bảo vệ tài khoản','Tạm khóa chuyển tiền',t.risk?.reason||t.risk?.reasons?.[0]?.text||'Có dấu hiệu cần bảo vệ tài khoản.',`Lệnh chưa thực hiện · Số dư không thay đổi · Có thể thử lại sau ${dateTime(t.restrictedUntil)}.`));
+  }
   else if(t.status==='verify'){
-   body.append(el('p','notice',t.risk?.reason||t.risk?.reasons?.[0]?.text||'Hãy xác minh người nhận qua kênh chính thức.'),el('p','','Tiền chưa rời tài khoản. Việc hỏi thêm không có nghĩa người nhận là người lừa đảo.'),el('h2','','Dừng một nhịp để xác minh'),el('p','','Có ai tự xưng là công an, ngân hàng hoặc người quen, yêu cầu bạn chuyển gấp hay giữ bí mật không?'));
+   body.append(riskAlert('verify','Vui lòng kiểm tra trước','Dừng một nhịp để xác minh',t.risk?.reason||t.risk?.reasons?.[0]?.text||'Hãy xác minh người nhận qua kênh chính thức.','Tiền chưa rời tài khoản. Việc hỏi thêm không có nghĩa người nhận là người lừa đảo.'),el('p','risk-alert-question','Có ai tự xưng là công an, ngân hàng hoặc người quen, yêu cầu bạn chuyển gấp hay giữ bí mật không?'));
    const respond=async(choice,answer)=>{outcome=await api.respondTransfer(t.id,{choice,answer});await routeResult();};
    action(body,'Dừng lại',()=>run(()=>respond('hold',undefined)));
    action(body,'Có',()=>run(()=>respond('hold','yes')),'secondary');action(body,'Chưa chắc',()=>run(()=>respond('hold','unsure')),'secondary');
    action(body,'Không',()=>{if(body.querySelector('#self-confirm'))return;const wrap=el('div','stack');const label=el('label','check-row','Tôi đã tự kiểm tra người nhận qua kênh chính thức và muốn tiếp tục.');const check=el('input');check.type='checkbox';check.id='self-confirm';label.prepend(check);wrap.append(label);const next=action(wrap,'Tôi xác nhận tiếp tục',()=>run(()=>respond('verified','no')),'secondary');next.disabled=true;check.addEventListener('change',()=>{next.disabled=!check.checked;});body.append(wrap);},'secondary');
-  }else body.append(el('h2','','Giao dịch đã hủy'));
+  }else if(t.status==='cancelled')body.append(el('h2','','Giao dịch đã hủy'));
   if(t.status==='completed'&&!contacts.some(c=>c.number===number)){const save=el('section','card stack');save.append(el('h3','','Lưu người nhận vào danh bạ?'));const nickname=input(save,'save-nickname','Tên gợi nhớ','text',payee.displayName);nickname.input.maxLength=40;action(save,'Lưu người nhận',()=>run(async()=>{await api.beneficiaries.add({toNumber:number,nickname:nickname.input.value});contacts=await api.beneficiaries.list();draw();}));body.append(save);}
   body.append(el('p','hint',`Mã ca: ${t.id}`),link('Về trang chủ','home'));
  }
  draw();return root;
+}
+
+function riskAlert(state,label,title,detail,status){
+ const panel=el('section',`risk-alert risk-alert-${state}`);panel.setAttribute('role','alert');
+ const mark=el('span','risk-alert-mark');mark.append(icon(state));
+ const content=el('div','risk-alert-content');content.append(el('p','risk-alert-label',label),el('h2','',title),el('p','risk-alert-detail',detail),el('p','risk-alert-status',status));
+ panel.append(mark,content);return panel;
 }

@@ -65,12 +65,29 @@
 .risk-hold { background:var(--hold-tint); color:var(--hold); }
 .risk-block { background:var(--danger-tint); color:var(--danger); }
 
+/* Customer-facing intervention: clear action, safe explanation and balance status. */
+.risk-alert { display:grid; grid-template-columns:44px minmax(0,1fr); align-items:start; gap:14px; padding:18px; border:1px solid currentColor; border-left-width:5px; border-radius:var(--r-card); }
+.risk-alert-step_up { background:var(--brand-tint); color:var(--brand-deep); }
+.risk-alert-verify { background:var(--warn-tint); color:var(--warn); }
+.risk-alert-hold { background:var(--hold-tint); color:var(--hold); }
+.risk-alert-block { background:var(--danger-tint); color:var(--danger); }
+.risk-alert-mark { display:grid; place-items:center; width:44px; height:44px; border-radius:50%; background:var(--surface); }
+.risk-alert-mark .icon { width:25px; height:25px; }
+.risk-alert-content { min-width:0; }
+.risk-alert-label { margin:0 0 4px; font-size:12px; font-weight:750; letter-spacing:.035em; text-transform:uppercase; }
+.risk-alert-content h2 { margin:0 0 8px; color:var(--ink); font-size:19px; line-height:1.35; }
+.risk-alert-detail,.risk-alert-status { margin:0; color:var(--ink); overflow-wrap:anywhere; }
+.risk-alert-status { margin-top:9px; font-weight:700; }
+.risk-alert-question { padding:14px 16px; border-left:3px solid var(--warn); background:var(--warn-tint); border-radius:0 var(--r-control) var(--r-control) 0; font-weight:650; }
+
 @media(max-width:350px) {
  .entry { grid-template-columns:36px minmax(0,1fr) auto; gap:1px 8px; }
  .entry-icon { width:36px; height:36px; }
  .pin-boxes { gap:5px; }
  .balance { font-size:28px; }
  .account-card { padding:18px; }
+ .risk-alert { grid-template-columns:36px minmax(0,1fr); gap:10px; padding:14px; }
+ .risk-alert-mark { width:36px; height:36px; }
 }
 
 .quick-actions { grid-template-columns:repeat(3,minmax(0,1fr)); }
