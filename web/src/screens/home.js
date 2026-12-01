@@ -20,7 +20,7 @@ export async function home() {
   heading.append(el('p', 'hint', 'Số dư mô phỏng'), toggle);
   const numberRow=el('div','account-heading');const copy=button('',async()=>{try{await navigator.clipboard.writeText(account.number);toast('Đã sao chép số tài khoản.');}catch{toast('Chưa sao chép được. Hãy chọn số tài khoản để sao chép.');}},'text');copy.setAttribute('aria-label','Sao chép số tài khoản');copy.append(icon('copy'));numberRow.append(el('p','account-number numeric',account.number),copy);card.append(el('p','hint','Tài khoản thanh toán'),el('h2','',account.name),numberRow,heading,balance);
   const quick = el('div', 'quick-actions');
-  for (const [label, route] of [['Chuyển tiền','transfer'], ['Nạp thử','topup'], ['Danh bạ','beneficiaries'], ['Sao kê','history']]) {const item=link(label,route);item.prepend(icon(route));quick.append(item);}
+  for (const [label, route] of [['Chuyển tiền','transfer'],['Quét QR','scan'],['Nhận tiền','receive'],['Nạp thử','topup'],['Hóa đơn','bills'],['Vay nhanh','loan'],['Smart OTP','otp'],['Sao kê','history'],['Danh bạ','beneficiaries'],['Khóa khẩn cấp','lock'],['Báo lừa đảo','report'],['Hạn mức','limits']]) {const item=link(label,route);item.prepend(icon(route));quick.append(item);}
   restriction(root,account,quick.querySelector('[href="#/transfer"]'));
   const recent = el('section', 'stack'); const title = el('div', 'section-heading');
   title.append(el('h2', '', 'Giao dịch gần đây'), link('Xem tất cả', 'history', 'text')); recent.append(title);

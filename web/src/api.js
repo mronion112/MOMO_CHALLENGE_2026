@@ -7,6 +7,7 @@ export function clearSession() {
   globalThis.sessionStorage?.removeItem('bank-last-transfer');
 }
 export function errorMessage(error) {
+  if (error.status === 404) return error.message || 'Máy chủ chưa triển khai tính năng này.';
   if (error.status === 429) return 'Thao tác quá nhanh';
   const until = error.lockedUntil ?? error.restrictedUntil;
   return (error.message || 'Mất kết nối. Hãy thử lại cùng thao tác.')
@@ -76,8 +77,16 @@ export const sandbox = {
 };
 export const changePassword = ({current,next}) => post('/me/password',{current,next});
 export const changePin = ({password,nextPin}) => post('/me/pin',{password,nextPin});
-export const cases = {
- list: (scope) => request('/cases'+query({scope})), get: (id,scope) => request(`/cases/${idPath(id)}`+query({scope})),
- compare: (id,scope) => post(`/cases/${idPath(id)}/compare`+query({scope})),
- review: (id,{review,note},scope) => post(`/cases/${idPath(id)}/review`+query({scope}),{review,note})
-};
+export const cases = { list: () => request('/cases') };
+export const lockAccount = () => post('/me/lock');
+export const unlockAccount = credentials => post('/me/unlock',credentials);
+export const sessions = () => request('/me/sessions');
+export const revokeSession = id => request(`/me/sessions/${idPath(id)}`,'DELETE',{});
+export const limits = () => request('/me/limits');
+export const billers = () => request('/bills/billers');
+export const lookupBill = (biller,code) => request('/bills/lookup'+query({biller,code}));
+export const loanOffer = () => request('/loans/offer');
+export const loans = () => request('/loans');
+export const borrow = ({amount,termMonths,pin}) => post('/loans',{amount,termMonths,pin});
+export const repay = (id,{amount,pin}) => post(`/loans/${idPath(id)}/repay`,{amount,pin});
+export const reportAccount = ({accountNumber,category,note}) => post('/reports',{accountNumber,category,note});

@@ -1,5 +1,6 @@
 // Nét vẽ riêng của TechIn Bank; không dùng thư viện hoặc SVG dạng chuỗi HTML.
 const paths = {
+ scan:'M3 8V3h5M16 3h5v5M21 16v5h-5M8 21H3v-5M7 12h10', receive:'M12 3v13M7 11l5 5 5-5M4 21h16', bills:'M5 3h14v18l-3-2-4 2-4-2-3 2zM8 8h8M8 12h6', loan:'M3 16l5-3 5 2h6l2 2-7 4-11-2M14 3v7M11 6h6', otp:'M5 4h14v16H5zM8 9h1M12 9h1M16 9h1M8 15h8', lock:'M6 10h12v11H6zM8 10V6a4 4 0 0 1 8 0v4', report:'M5 22V3l14 3-4 5-10-2M10 14v3M10 20h0', limits:'M4 20V9M12 20V4M20 20v-7M2 9h4M10 4h4M18 13h4',
  back:'M15 5l-7 7 7 7M8 12h13', copy:'M8 8h12v13H8zM16 8V3H3v13h5',
  eye:'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zm10-3a3 3 0 1 0 0 6 3 3 0 0 0 0-6',
  transfer:'M5 17L19 3M9 3h10v10M4 21h16', topup:'M12 5v14M5 12h14',

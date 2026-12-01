@@ -89,7 +89,7 @@ export function pinBoxes(root,value,onChange) {
 
 export function restriction(root, account, control) {
  const banner=el('p','notice'); banner.setAttribute('role','status');root.prepend(banner);
- const update=()=>{const locked=account.restrictedUntil>Date.now();banner.hidden=!locked;banner.textContent=locked?`Tạm khóa chuyển tiền đến ${new Date(account.restrictedUntil).toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit'})}`:'';if(control){control.setAttribute('aria-disabled',String(locked));if(control.tagName==='BUTTON')control.disabled=locked;}return locked;};
+ const update=()=>{const locked=account.userLocked||account.restrictedUntil>Date.now();banner.hidden=!locked;banner.textContent=account.userLocked?'Đã khóa chuyển tiền':locked?`Tạm khóa chuyển tiền đến ${new Date(account.restrictedUntil).toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit'})}`:'';if(control){control.setAttribute('aria-disabled',String(locked));if(control.tagName==='BUTTON')control.disabled=locked;}return locked;};
  control?.addEventListener('click',event=>{if(update()){event.preventDefault();event.stopImmediatePropagation();}},true);
  update();const timer=setInterval(()=>{if(!root.isConnected){clearInterval(timer);return;}update();},1000);
  return update;
