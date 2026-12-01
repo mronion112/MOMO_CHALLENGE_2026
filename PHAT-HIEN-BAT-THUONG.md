@@ -191,7 +191,7 @@ Kịch bản 11–13 và L3 được viết **sau** khi chỉnh luật, để th
 
 ### Kết quả trên bản đã triển khai ngày 01/12
 
-`node scripts/redteam.mjs --url https://techin-bank-sandbox.minh-nguyen-5105.chatgpt.site`, đồng hồ thật, chạy từ một máy. Mười sáu trong mười chín kịch bản đã chạy xong; 12, 13 và L1 bị ngắt giữa chừng và phải chạy lại.
+`node scripts/redteam.mjs --url https://techin-bank-sandbox.minh-nguyen-5105.chatgpt.site`, đồng hồ thật, chạy từ một máy. Cả mười chín kịch bản đã chạy xong (12, 13 và L1 chạy lại lúc 16:39 sau khi bị ngắt, xong lúc 18:27).
 
 | # | Kết quả trên bản đã triển khai | Tiền thử đã đi | Khác máy dev |
 |---|---|---|---|
@@ -199,22 +199,29 @@ Kịch bản 11–13 và L3 được viết **sau** khi chỉnh luật, để th
 | 2 | Giới hạn IP ở lần thứ 31 | 0 | Không |
 | 3 | Khóa PIN ở lần thứ 5 | 0 | Không |
 | 4 | `block` ở lệnh đầu | 0 | Không |
-| 5 | `block` ở lệnh đầu | 0 | Chặn sớm hơn một lệnh |
+| 5 | `block` ở lệnh đầu | 0 | Chặn sớm hơn một lệnh (thiếu một ngày lịch sử) |
 | 6 | `continue` rồi `hold` ở lệnh hai | 200.000 ₫ | Lọt lệnh đầu |
 | 7 | `block` ở lệnh 8 | 1.400.000 ₫ | Không |
 | 8 | `block` ở lệnh ba | 8.000.000 ₫ | Không |
 | 9 | Chuyển tiếp bị `hold` | 0 | Không |
 | 10 | `step_up`; không chấm được vì chưa có phiên chuyên viên để đọc mã lý do | 2.000.000 ₫ | — |
 | 11 | `verify` rồi `block` ở lệnh 6 | 4.960.000 ₫ | Không |
+| 12 | `block` ở lệnh đầu | 0 | Chặn sớm hơn một lệnh (thiếu một ngày lịch sử) |
+| 13 | `verify` hai lần rồi `hold` ở lệnh 8 | 3.430.000 ₫ | Chặn muộn hơn một lệnh (thiếu một ngày lịch sử) |
 | 14 | `block` ở lệnh đầu | 0 | Không |
 | 15 | `verify`, không chặn cứng | 1.000.000 ₫ | Không |
+| L1 | Hoàn tất nhưng bị hỏi ở lệnh thứ tư | — | Báo nhầm do phép thử |
 | L2, L4 | Hoàn tất, không bị hỏi | — | Không |
 | L3 | Hoàn tất nhưng bị hỏi một lần | — | Báo nhầm do phép thử |
+
+Tổng: 14 trong 15 kịch bản tấn công bị chặn hoặc gắn cờ, kịch bản 10 chưa chấm được; 2 trong 4 kịch bản lành tính bị hỏi một lần, không kịch bản nào bị dừng.
+
+**Đối chiếu:** chạy lại bộ kịch bản trên máy dev nhưng bỏ bước tua một ngày (đúng điều kiện của máy chủ thật) cho ra đúng kết quả của bản đã triển khai ở các kịch bản 5, 12, 13, L1 và L3, kèm mã lý do: 5 và 12 `STRUCTURING_SPLIT` + `NEW_CLIENT_NEW_PAYEE`; L1 `VELOCITY_HOUR` + `STRUCTURING_SPLIT`; L3 `STRUCTURING_SPLIT`. Các chỗ lệch đó vì vậy đến từ phép thử thiếu lịch sử, không phải từ bản triển khai. Chỉ kịch bản 6 lệch vì lý do khác (độ trễ mạng, nêu dưới).
 
 Hai điều chỉ thấy được trên bản đã triển khai:
 
 - **Độ trễ mạng làm yếu luật tốc độ.** Từ tạo lệnh tới xác nhận, một script mất khoảng 1,4 giây qua mạng thay vì vài chục mili giây. `SPEED_SCRIPTED` (dưới 0,4 giây) vì thế không bắn; chỉ `SPEED_FAST` bắn. Kịch bản 6 lọt lệnh đầu là do vậy.
-- **L3 bị hỏi là giới hạn của phép thử.** Người nhận "quen lâu năm" cần lịch sử hơn 24 giờ, mà máy chủ thật không tua được thời gian, nên lệnh 3 triệu thứ hai bị tính là chia nhỏ cho người nhận mới.
+- **L1 và L3 bị hỏi là giới hạn của phép thử.** Người nhận "quen lâu năm" cần lịch sử hơn 24 giờ, mà máy chủ thật không tua được thời gian. Ba lệnh dựng lịch sử vì thế rơi vào cùng giờ với kịch bản và người quen bị tính là người nhận mới: lệnh 3 triệu thứ hai của L3 và lệnh thứ tư của L1 bị tính là chia nhỏ. Hệ quả thật cần nhớ: một khách hàng mới mở tài khoản, chuyển tổng cộng quá 5 triệu trong 24 giờ đầu cho những người nhận còn mới, sẽ bị hỏi một lần.
 
 ## 6. Giới hạn đã biết
 
