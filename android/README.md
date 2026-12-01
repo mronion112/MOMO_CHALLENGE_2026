@@ -4,7 +4,7 @@ Anh em làm phần mô phỏng có thể dùng ngay package `vn.nhipan.trial`, A
 
 ## Handoff cho người tích hợp
 
-1. Tải [APK thử 0.2.0](https://github.com/giaminhh041223/nhip-an-android-downloads/releases/download/v0.2.0/Nhip-An-0.2.0.apk) và cài trên Android từ API 23 hoặc mở thư mục `android/` bằng Android Studio và chạy app. Trên emulator trống có thể dùng `adb install -r app-debug.apk`. Khởi động bằng biểu tượng TechIn Bank hoặc `adb shell am start -n vn.nhipan.trial/.WalletActivity`.
+1. Tải [APK thử 0.2.1](https://github.com/giaminhh041223/nhip-an-android-downloads/releases/download/v0.2.1/TechIn-Bank-0.2.1.apk) và cài trên Android từ API 23 hoặc mở thư mục `android/` bằng Android Studio và chạy app. Trên emulator trống có thể dùng `adb install -r app-debug.apk`. Khởi động bằng biểu tượng TechIn Bank hoặc `adb shell am start -n vn.nhipan.trial/.WalletActivity`.
 2. Đi theo sáu bước trong bảng. Mỗi ID có tiền tố `vn.nhipan.trial:id/`. Schema chỉ rõ nút, ô nhập, màn kết thúc và lựa chọn khi được hỏi thêm. Tên tiếng Việt dùng để người thử đối chiếu.
 3. Ví dùng QR học phí đóng gói sẵn và một nút xác thực mô phỏng. Không cần tài khoản, camera, sinh trắc học hay thông tin ngân hàng. Mỗi lượt mới mặc định tắt đo thao tác.
 
@@ -40,7 +40,7 @@ Quy tắc thử cho chuỗi thao tác nhanh ghi nhận khi ít nhất ba trong n
 
 Trong ca có 17 giây xem lại, 0 lần sửa và 1 lần rời ví 240 giây, khoảng cách k-NN gốc bằng 10,002. Khi bỏ hai số đo rời ví, khoảng cách còn 0,348, dưới ngưỡng minh họa 3,736. Cùng ca đó với 10 lần sửa có khoảng cách sau khi bỏ số đo rời ví bằng 6,591, nên ví vẫn hỏi thêm. Đây là khoảng cách trong không gian đặc trưng.
 
-Tệp phát hành `Nhip-An-0.2.0.apk` có kích thước 24.565 byte và SHA-256 `d959c0fec7d45d6d599e8baf36b81a2f38e891ed8daed0ebdf56b98b631cee7c`. Tệp tải lại công khai khớp với bản đã cài trên emulator. [Trang phát hành](https://github.com/giaminhh041223/nhip-an-android-downloads/releases/tag/v0.2.0)
+Tệp phát hành mới nhất là `TechIn-Bank-0.2.1.apk` (24.583 byte, SHA-256 `21bc67c33d0ba5c2f583551fffe6e0f8bb3c5912616b095b35ce65770d623f5c`, [trang phát hành](https://github.com/giaminhh041223/nhip-an-android-downloads/releases/tag/v0.2.1)). So với 0.2.0, bản này chỉ đổi tên ứng dụng và tiêu đề ví sang TechIn Bank, ký cùng khóa debug nên cài đè được; các kết quả thử trên emulator trong bảng trên được ghi với 0.2.0. Tệp phát hành cũ `Nhip-An-0.2.0.apk` có kích thước 24.565 byte và SHA-256 `d959c0fec7d45d6d599e8baf36b81a2f38e891ed8daed0ebdf56b98b631cee7c`. Tệp tải lại công khai khớp với bản đã cài trên emulator. [Trang phát hành](https://github.com/giaminhh041223/nhip-an-android-downloads/releases/tag/v0.2.0)
 
 135 tổ hợp trên kiểm tra hai bản triển khai của cùng một mô hình. Chúng không phải 135 người dùng hay 135 ca lừa đảo. Chưa có số liệu độ nhạy hoặc tỷ lệ báo nhầm trên giao dịch của người thật. Người bị hướng dẫn mà vẫn thao tác như thường có thể lọt. [Khảo sát dữ liệu công khai](../evaluation/public-data-survey.md)
 

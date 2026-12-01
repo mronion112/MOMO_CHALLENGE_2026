@@ -13,7 +13,7 @@
 | Kiểm thử và tấn công thử | [`scripts/`](scripts/), [`e2e/`](e2e/); GitHub Actions chạy toàn bộ ở [`.github/workflows/ci.yml`](.github/workflows/ci.yml) |
 | Kế hoạch và thiết kế | [KE-HOACH.md](KE-HOACH.md), [NGAN-HANG-SO.md](NGAN-HANG-SO.md), [GIAI-DOAN-2.md](GIAI-DOAN-2.md), [PHAT-HIEN-BAT-THUONG.md](PHAT-HIEN-BAT-THUONG.md) |
 
-[Tải APK Android 0.2.0](https://github.com/giaminhh041223/nhip-an-android-downloads/releases/download/v0.2.0/Nhip-An-0.2.0.apk) · [Bản Android sáu bước, hợp đồng tích hợp và lịch làm việc tới 02/12](android/README.md)
+[Tải APK Android 0.2.1](https://github.com/giaminhh041223/nhip-an-android-downloads/releases/download/v0.2.1/TechIn-Bank-0.2.1.apk) · [Bản Android sáu bước, hợp đồng tích hợp và lịch làm việc tới 02/12](android/README.md)
 
 Mỗi trình duyệt được cấp một ví riêng với 20.000.000 đồng mô phỏng. Chọn người nhận, nhập số tiền rồi xem lại. Chuyển 6.000.000 đồng cho người nhận mới sẽ yêu cầu kiểm tra thêm theo chính sách ngữ cảnh. Chọn dừng để giữ lệnh, sau đó mở bàn chuyên viên để tra cùng mã ca và so sánh ba chính sách. Ví dùng người nhận hư cấu. Tùy chọn ghi số đo thao tác mặc định tắt.
 
