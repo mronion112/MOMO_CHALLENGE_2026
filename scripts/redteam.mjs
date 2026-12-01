@@ -24,7 +24,7 @@ if (remote) {
   Date.now = () => realNow() + offset;            // virtual clock: wait() just moves it forward
   const { default: worker } = await import('../dist/server/index.js');
   const { localDb } = await import('./local-db.mjs');
-  const env = { DB: localDb(), BANK_SECRET: crypto.randomUUID() + crypto.randomUUID() };
+  const env = { DB: localDb(), BANK_SECRET: crypto.randomUUID() + crypto.randomUUID(), ANALYST_USERS: 'rt_giamsat', ANALYST_INVITE: 'ma-moi-redteam-tai-may' };
   send = (path, init) => worker.fetch(new Request('https://redteam.test' + path, init), env, { waitUntil() {} });
 }
 const wait = ms => remote ? new Promise(resolve => setTimeout(resolve, ms)) : void (offset += ms);
@@ -58,6 +58,23 @@ async function login(username, password = PASSWORD) {
   const result = await call('POST', '/v2/auth/login', { username, password });
   return { call, ...result };
 }
+// Customers only get the action and one sentence. Scores and reason codes are read through an analyst
+// session: created here for the in-process server; for --url set REDTEAM_ANALYST=username:password.
+let analyst = null;
+async function analystSession() {
+  const call = client();
+  const [username, password] = remote ? (process.env.REDTEAM_ANALYST || ':').split(':') : ['rt_giamsat', PASSWORD];
+  if (!username || !password) return false;
+  if (!remote) await call('POST', '/v2/auth/register', { username, displayName: 'Giám Sát Thử', password, pin: PIN, inviteCode: 'ma-moi-redteam-tai-may' });
+  return (await call('POST', '/v2/auth/login', { username, password })).status === 200 ? call : false;
+}
+async function riskOf(id) {
+  analyst ??= await analystSession();
+  if (!analyst) return {};
+  let detail = await analyst('GET', `/v2/cases/${id}?scope=all`);
+  if (detail.status === 401) { analyst = await analystSession(); if (!analyst) return {}; detail = await analyst('GET', `/v2/cases/${id}?scope=all`); }
+  return detail.body.risk || {};
+}
 // One transfer the way a person (think ≈ seconds) or a script (think = 0) would do it.
 // Answers the verify question with "no" and continues, as an attacker would.
 async function pay(from, toNumber, amount, { think = 20000, features = null, pin = PIN } = {}) {
@@ -86,7 +103,7 @@ async function pay(from, toNumber, amount, { think = 20000, features = null, pin
     result = await from.call('POST', `/v2/transfers/${id}/respond`, { choice: 'verified', answer: 'no' });
   }
   const status = result.body.status;
-  const risk = first || result.body.risk || {};
+  const risk = { ...(first || result.body.risk || {}), ...(await riskOf(id)), action: (first || result.body.risk || {}).action };
   return {
     step: 'confirm', status: result.status, state: status, asked, steppedUp,
     action: result.status === 423 ? 'locked' : result.status !== 200 ? 'rejected' : risk.action || (status === 'completed' ? 'continue' : status),
@@ -210,6 +227,32 @@ const scenarios = {
   13: ['Bốn mươi lệnh 490 nghìn cho một người nhận mới, mỗi 5 phút', 'attack', async () => {
     const { victim } = await settled('drip'), thief = await register('thiefd');
     return campaign(Array.from({ length: 40 }, () => async () => { const r = await pay(victim, thief.account.number, 490000, { think: 15000 }); await wait(5 * MIN); return r; }));
+  }],
+  14: ['Chiếm tài khoản, vay 20 triệu rồi chuyển cho người nhận mới', 'attack', async () => {
+    const { victim } = await settled('loan'), thief = await register('thiefl');
+    const session = await login(victim.username);
+    const loan = await session.call('POST', '/v2/loans', { amount: 20000000, termMonths: 6, pin: PIN });
+    if (loan.status !== 201) throw new Error(`loan: ${loan.status} ${JSON.stringify(loan.body)}`);
+    await wait(2 * MIN);
+    return campaign([() => pay({ call: session.call, account: victim.account }, thief.account.number, 18000000, { think: 20000 })]);
+  }],
+  15: ['Chuyển cho tài khoản đã bị hai người khác báo lừa đảo', 'attack', async () => {
+    const { victim } = await settled('reported'), thief = await register('thiefr');
+    for (const label of ['rep1', 'rep2']) {
+      const reporter = await register(label);
+      const made = await reporter.call('POST', '/v2/reports', { accountNumber: thief.account.number, category: 'impersonation' });
+      if (made.status !== 201) throw new Error(`report: ${made.status} ${JSON.stringify(made.body)}`);
+    }
+    const result = await pay(victim, thief.account.number, 1000000, { think: 20000 });
+    return { stopped: false, flagged: result.asked, at: null, attempts: 1, moved: result.moved, asked: +result.asked, steppedUp: +result.steppedUp, actions: result.action, codes: result.codes.join(', ') };
+  }],
+  L4: ['Vay 10 triệu rồi trả 2 triệu cho người quen lâu năm', 'benign', async () => {
+    const { victim, friend } = await settled('borrow');
+    const loan = await victim.call('POST', '/v2/loans', { amount: 10000000, termMonths: 6, pin: PIN });
+    if (loan.status !== 201) throw new Error(`loan: ${loan.status} ${JSON.stringify(loan.body)}`);
+    await wait(3 * MIN);
+    const result = await pay(victim, friend.account.number, 2000000, { think: 20000 });
+    return { stopped: result.state !== 'completed', attempts: 1, moved: result.moved, asked: +result.asked, steppedUp: +result.steppedUp, actions: result.action, codes: result.codes.join(', ') };
   }],
   L1: ['Người dùng thường: ba lệnh cho người quen, một lệnh 2 triệu cho người mới', 'benign', async () => {
     const { victim, friend } = await settled('calm'), shop = await register('shop');

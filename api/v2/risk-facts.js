@@ -51,12 +51,16 @@ export async function gatherFacts(db, { transfer, account, userId, session, feat
        ORDER BY completed_at DESC LIMIT 50`, [from]),
     // Money from another customer; sandbox top-ups do not count as pass-through funds.
     q(`SELECT amount, completed_at AS at FROM bank_transfers WHERE to_account_id = ? AND kind = 'transfer' AND status = 'completed'
-       ORDER BY completed_at DESC LIMIT 1`, [from])
+       ORDER BY completed_at DESC LIMIT 1`, [from]),
+    // Reports by other customers about the payee; the sender's own report does not count against their own transfer.
+    q('SELECT COUNT(DISTINCT user_id) AS n FROM reports WHERE account_id = ? AND user_id <> ?', [to, userId]),
+    q('SELECT principal, disbursed_at AS at FROM loans WHERE account_id = ? ORDER BY disbursed_at DESC LIMIT 1', [from])
   ]);
   const [scalar] = rows[0].results;
   const recent = rows[1].results;
   const amounts = rows[3].results.map(row => row.amount).sort((a, b) => a - b);
   const inbound = rows[4].results[0];
+  const loan = rows[6].results[0];
   const done = recent.filter(row => row.status === 'completed');
   const lastHour = recent.filter(row => row.at > now - HOUR);
   // Gaps between this account's last attempts, this one included; the engine reads their regularity.
@@ -67,12 +71,13 @@ export async function gatherFacts(db, { transfer, account, userId, session, feat
   const since = at => at == null ? null : now - at;
   return {
     transfer: { amount: transfer.amount, balanceBefore: account.balance, msDraftToConfirm: now - transfer.created_at, pinFailures: scalar.pinFailures },
-    payee: { isNew: scalar.paidBefore === 0, flagged: scalar.flagged > 0, accountAgeMs: since(scalar.payeeCreated), distinctSenders24h: scalar.distinctSenders },
+    payee: { isNew: scalar.paidBefore === 0, flagged: scalar.flagged > 0, accountAgeMs: since(scalar.payeeCreated), distinctSenders24h: scalar.distinctSenders, reports: rows[5].results[0].n },
     sender: {
       accountAgeMs: now - account.created_at, completedCount: scalar.completedCount,
       medianAmount: amounts.length ? amounts[Math.floor((amounts.length - 1) / 2)] : null,
       maxAmount: amounts.length ? amounts[amounts.length - 1] : null,
-      msSinceInbound: since(inbound?.at), lastInboundAmount: inbound?.amount ?? null
+      msSinceInbound: since(inbound?.at), lastInboundAmount: inbound?.amount ?? null,
+      msSinceLoan: since(loan?.at), lastLoanAmount: loan?.principal ?? null
     },
     velocity: {
       out1h: lastHour.length, out24h: recent.length,
