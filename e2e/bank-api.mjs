@@ -79,7 +79,7 @@ try {
  await assert.rejects(api.confirmTransfer(lost.id,payload),e=>e.status===0);const key=requests.at(-1).headers['Idempotency-Key'];assert.equal((await api.confirmTransfer(lost.id,payload)).status,'completed');assert.equal(requests.at(-1).headers['Idempotency-Key'],key);assert.equal(await ledgerCount(lost.id),2);
  await api.changePassword({current:password,next:password+'-moi'});tick();const step=await draft(account,relative.number);assert.equal(step.requirements.otp,false);tick(2000);
  const stepped=await api.confirmTransfer(step.id,{pin,features:null});assert.equal(stepped.status,'completed');assert.equal(stepped.risk.action,'continue');
- // Three live sessions are enough for step_up: the draft waits for an OTP and only then moves money.
+ // A fresh password change plus three live sessions is enough for step_up: the draft waits for an OTP and only then moves money.
  // Re-login from the same browser replaces its session, so drop the session cookie to act as two more browsers.
  for(let i=0;i<2;i++){jar.delete('techin_session');await api.login({username:registered.user.username,password:password+'-moi'});}tick();
  const many=await draft(account,relative.number);tick(2000);

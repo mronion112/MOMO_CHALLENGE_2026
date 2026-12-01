@@ -6,7 +6,8 @@
     "build": "node scripts/build.mjs",
     "redteam:batch": "node scripts/redteam-batch.mjs",
     "benchmark:redteam": "node scripts/benchmark-redteam.mjs",
-    "demo:redteam": "node e2e/redteam-live-demo.mjs"
+    "demo:redteam": "node e2e/redteam-live-demo.mjs",
+    "benchmark:robustness": "node scripts/benchmark-robustness.mjs"
   },
   "devDependencies": {
     "esbuild": "^0.28.2"

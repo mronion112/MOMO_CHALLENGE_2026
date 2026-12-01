@@ -61,8 +61,13 @@ assert.equal(fidgety.behavior.coverage, 'sufficient');
 const credentialOnly = run({ session: { msSincePasswordChange: 5 * MIN } });
 assert.equal(credentialOnly.score, 20);
 assert.equal(credentialOnly.action, 'continue');
-// Several live sessions and a strong deviation from the sender's own history are actionable.
-assert.equal(run({ session: { activeSessions: 3 } }).action, 'step_up');
+// Several live sessions alone are ordinary (phone, laptop, private tab)...
+const sessionsOnly = run({ session: { activeSessions: 3 } });
+assert.equal(sessionsOnly.score, 20);
+assert.equal(sessionsOnly.action, 'continue');
+// ...but they still add up with another account-takeover signal.
+assert.equal(run({ session: { activeSessions: 3, msSincePasswordChange: 5 * MIN } }).action, 'step_up');
+// A strong deviation from the sender's own history is actionable on its own.
 assert.equal(run({ transfer: { amount: 3550000 }, payee: { isNew: true },
   sender: { completedCount: 12, medianAmount: 180000, maxAmount: 700000 } }).action, 'step_up');
 

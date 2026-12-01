@@ -321,7 +321,8 @@ function makeOne(familyDefinition, sequence, variant, config) {
   } else {
     transactions = builder(rng, config.intensity);
   }
-  if (meta.label === ATTACK && config.intensity !== 1) {
+  // The matched quiet takeover must stay byte-identical to its benign twin, so intensity never touches it.
+  if (meta.label === ATTACK && config.intensity !== 1 && familyDefinition.splitGroup !== 'matched-ambiguous-test') {
     for (const transaction of transactions) {
       const facts = transaction.facts;
       const balance = facts.transfer.balanceBefore ?? 20000000;

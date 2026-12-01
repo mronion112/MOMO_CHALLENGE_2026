@@ -320,7 +320,7 @@ Seed: ${result.configuration.seed} · episodes: ${result.configuration.episodes}
 
 ## Locked scenario-family test split
 
-Engine v2 rule weights were selected using development and validation only; the locked family test was not used to select weights. Scenario families are assigned to development, validation, or locked-test groups before scoring. Synthetic user/account identifiers, episode IDs, labels, scenario names, evaluation scope, and split metadata are excluded from every call to evaluateRisk(facts, features). The matched quiet-takeover/legitimate-first-transfer pair has identical observable facts and features by design. The full benchmark keeps every generated episode; a second fraud-detection view excludes only API-integrity scenarios and the explicitly unidentifiable matched pair, because those cannot be measured as transaction-fraud classification.
+Rule points in ${result.versions.engineVersion} are hand-set and were adjusted on development/validation families and on the robustness matrix (scripts/benchmark-robustness.mjs), never on locked-test scores. The locked split is not a pristine hold-out: the generator's claimedMs bug was fixed after locked results had been seen. Scenario families are assigned to development, validation, or locked-test groups before scoring. Synthetic user/account identifiers, episode IDs, labels, scenario names, evaluation scope, and split metadata are excluded from every call to evaluateRisk(facts, features). The matched quiet-takeover/legitimate-first-transfer pair has identical observable facts and features by design. The full benchmark keeps every generated episode; a second fraud-detection view excludes only API-integrity scenarios and the explicitly unidentifiable matched pair, because those cannot be measured as transaction-fraud classification.
 
 ### Calibration splits (episode level)
 
@@ -525,7 +525,7 @@ try {
       selectedPartitions: ['development', 'validation'],
       lockedTestUsedForSelection: false,
       engineVersion: ENGINE_VERSION,
-      rules: { CREDENTIAL_CHANGE: 20, MANY_SESSIONS: 30, AMOUNT_VS_SELF: { points: 30, minimumMedianMultiple: 9 } }
+      rules: { CREDENTIAL_CHANGE: 20, MANY_SESSIONS: 20, AMOUNT_VS_SELF: { points: 30, minimumMedianMultiple: 9 } }
     },
     methodology: {
       detector: 'Actual current evaluateRisk(facts, features) function; no threshold changes.',

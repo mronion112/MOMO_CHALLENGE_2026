@@ -14,7 +14,7 @@ import { assess } from './index.js';
  * windows below are the calibration knobs; replace with fitted weights once labelled
  * sandbox attacks exist (see scripts/redteam.mjs for the scenarios they were set on).
  */
-export const ENGINE_VERSION = 'risk-engine-v2';
+export const ENGINE_VERSION = 'risk-engine-v3';
 
 const MIN = 60000;
 const DAY = 86400000;
@@ -89,7 +89,9 @@ const RULES = [
     () => 'Phiên đăng nhập từ trình duyệt hoặc mạng chưa từng thấy ở tài khoản này.'],
   ['NEW_CLIENT_NEW_PAYEE', 35, f => f.session.newClient === true && f.payee.isNew === true && ge(f.sender.completedCount, 1),
     () => 'Thiết bị lạ chuyển cho người nhận mới.'],
-  ['MANY_SESSIONS', 30, f => ge(f.session.activeSessions, 3),
+  // Supporting signal: a customer signed in on phone, laptop and a private tab is ordinary,
+  // so three sessions alone must not force OTP on every transfer (v2 did, for 100% of them).
+  ['MANY_SESSIONS', 20, f => ge(f.session.activeSessions, 3),
     f => `Tài khoản đang mở ${f.session.activeSessions} phiên cùng lúc.`],
   ['SPEED_FAST', 50, f => lt(f.transfer.msDraftToConfirm, 1500) && ge(f.transfer.msDraftToConfirm, 400),
     f => `Từ tạo lệnh tới xác nhận chỉ ${f.transfer.msDraftToConfirm} ms, nhanh hơn thao tác tay.`],
