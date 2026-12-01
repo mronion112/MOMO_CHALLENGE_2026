@@ -14,7 +14,7 @@ Ngày chạy: 01/12/2026 · Engine: `risk-engine-v2`
 
 Locked test đầy đủ có 1.739 episode. Accuracy 74,99%, precision 100%, recall 49,94%, F1 66,62%, FPR 0%. Trong phạm vi episode fraud-detection đã định nghĩa (1.086 episode thuộc 5 family), các chỉ số episode là 100%; phạm vi này loại 217 ca API-integrity và 436 ca matched attack/benign có facts/features giống hệt nhau. Không dùng con số 100% này làm điểm tổng thể.
 
-Ở mức transaction, recall là 37,48% trên toàn locked test và 50% trên fraud-detection scope. Các snapshot trước lúc có đủ bằng chứng vẫn được gắn nhãn attack theo episode; đây là giới hạn phát hiện sớm cần cải thiện. Chi tiết confusion matrix, từng family, độ trễ, API integration và giới hạn nằm trong [báo cáo benchmark chi tiết](REPORT-BENCHMARK-2026-12-01.md) và [báo cáo do runner sinh](evaluation/results/benchmark-optimized-20261201/redteam-benchmark-20261201-20261201T142639466Z.md).
+Ở mức transaction, recall là 37,48% trên toàn locked test và 50% trên fraud-detection scope. Các snapshot trước lúc có đủ bằng chứng vẫn được gắn nhãn attack theo episode; đây là giới hạn phát hiện sớm cần cải thiện. Chi tiết confusion matrix, từng family, độ trễ, API integration và giới hạn nằm trong [báo cáo benchmark chi tiết](REPORT-BENCHMARK-2026-12-01.md) và [báo cáo do runner sinh](evaluation/results/benchmark-optimized-20261201/redteam-benchmark-20261201-20261201T143740672Z.md).
 
 ## Demo cảnh báo khách hàng
 

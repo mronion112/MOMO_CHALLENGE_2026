@@ -55,9 +55,9 @@ Worker local pass 4/4: takeover bị block và số dư không đổi; chuyển 
 
 | Đo lường | Kết quả |
 |---|---:|
-| Engine p50 / p95 / p99 | 0,0037 / 0,0313 / 0,0431 ms |
-| Engine throughput | khoảng 53.779 episode/giây |
-| Worker HTTP p50 / p95 / p99 | 4,63 / 26,45 / 47,70 ms |
+| Engine p50 / p95 / p99 | 0,0053 / 0,0365 / 0,0751 ms |
+| Engine throughput | khoảng 37.961 episode/giây |
+| Worker HTTP p50 / p95 / p99 | 5,85 / 25,43 / 65,87 ms |
 
 Đây là số đo môi trường chạy local hiện tại, không phải SLO production.
 
@@ -80,8 +80,8 @@ BROWSER_PATH=/usr/bin/chromium npm run demo:redteam -- --scenario account-takeov
 
 Benchmark chi tiết đầy đủ:
 
-- [Markdown](evaluation/results/benchmark-optimized-20261201/redteam-benchmark-20261201-20261201T142639466Z.md)
-- [CSV locked episode export](evaluation/results/benchmark-optimized-20261201/redteam-benchmark-20261201-20261201T142639466Z.csv)
+- [Markdown](evaluation/results/benchmark-optimized-20261201/redteam-benchmark-20261201-20261201T143740672Z.md)
+- [CSV locked episode export](evaluation/results/benchmark-optimized-20261201/redteam-benchmark-20261201-20261201T143740672Z.csv)
 
 JSON đầy đủ (~56 MB) và JSONL scenario (~21 MB) được tạo local, bỏ khỏi Git để tránh đưa artifact tái sinh lớn lên remote. Chạy benchmark và generator theo lệnh bên trên để dựng lại.
 

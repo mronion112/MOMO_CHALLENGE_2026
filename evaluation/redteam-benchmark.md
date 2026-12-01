@@ -1,6 +1,6 @@
 # Red-team benchmark và demo giao diện
 
-Kết quả chuẩn mới nhất: [index artifact](results/README.md) và [báo cáo chi tiết](results/benchmark-optimized-20261201/redteam-benchmark-20261201-20261201T142639466Z.md). Các kết quả trước được giữ để so sánh lịch sử; không lấy số của engine v1 làm hiện trạng.
+Kết quả chuẩn mới nhất: [index artifact](results/README.md) và [báo cáo chi tiết](results/benchmark-optimized-20261201/redteam-benchmark-20261201-20261201T143740672Z.md). Các kết quả trước được giữ để so sánh lịch sử; không lấy số của engine v1 làm hiện trạng.
 
 ## Ranh giới chạy
 
@@ -49,7 +49,7 @@ Engine v2 lowers credential-change-alone weight to 20, raises multiple-session e
 
 The customer transfer UI now displays a plain-language warning for step-up, verify, hold, or block decisions. It explains whether the transfer ran and whether the balance changed, without exposing internal scores or rule codes. The latest takeover warning screenshot is [here](results/live-demo-optimized-20261201/account-takeover-v2/05-customer-decision.png); full evidence is [here](results/live-demo-optimized-20261201/account-takeover-v2/demo-evidence.json).
 
-The separate local Worker checks passed 4/4: takeover was blocked with unchanged balance; an ordinary transfer completed; an idempotent retry wrote one debit; and concurrent confirms wrote one debit. The [detailed generated benchmark report](results/benchmark-optimized-20261201/redteam-benchmark-20261201-20261201T142639466Z.md) includes per-family and transaction-level results, operation metrics, and Worker latencies. A shorter presentation-ready report is [REPORT-BENCHMARK-2026-12-01.md](../REPORT-BENCHMARK-2026-12-01.md).
+The separate local Worker checks passed 4/4: takeover was blocked with unchanged balance; an ordinary transfer completed; an idempotent retry wrote one debit; and concurrent confirms wrote one debit. The [detailed generated benchmark report](results/benchmark-optimized-20261201/redteam-benchmark-20261201-20261201T143740672Z.md) includes per-family and transaction-level results, operation metrics, and Worker latencies. A shorter presentation-ready report is [REPORT-BENCHMARK-2026-12-01.md](../REPORT-BENCHMARK-2026-12-01.md).
 
 Every benchmark run writes:
 
