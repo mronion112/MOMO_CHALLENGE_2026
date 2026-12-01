@@ -41,13 +41,13 @@ async function assertBalanced() {
 
 try {
   const expected = ['users', 'sessions', 'auth_throttle', 'accounts', 'bank_transfers', 'ledger_entries',
-    'otp_challenges', 'beneficiaries', 'notifications', 'audit_events', 'watchlist', 'bank_idempotency'];
+    'otp_challenges', 'beneficiaries', 'notifications', 'audit_events', 'watchlist', 'bank_idempotency', 'loans', 'reports'];
   const tables = (await rows("SELECT name FROM sqlite_master WHERE type = 'table'")).map(row => row.name);
   assert.ok(expected.every(name => tables.includes(name)));
-  assert.deepEqual((await rows('SELECT version FROM nhipan_schema ORDER BY version')).map(row => row.version), [0, 1, 2]);
+  assert.deepEqual((await rows('SELECT version FROM nhipan_schema ORDER BY version')).map(row => row.version), [0, 1, 2, 3]);
   assert.equal(await scalar('PRAGMA foreign_keys'), null); // pragma không có cột n
   assert.equal((await db.prepare('PRAGMA foreign_keys').first()).foreign_keys, 1);
-  assert.equal(await scalar('SELECT COUNT(*) AS n FROM accounts'), 6);
+  assert.equal(await scalar('SELECT COUNT(*) AS n FROM accounts'), 10);
   assert.equal(await scalar('SELECT COUNT(*) AS n FROM watchlist'), 2);
   const samples = await rows("SELECT number FROM accounts WHERE kind = 'payment'");
   for (const { number } of samples) {
@@ -146,7 +146,7 @@ try {
   await assert.rejects(draftStatement('missing', 1, 'a-test', 'missing').run(), /INVALID_TRANSFER_ACCOUNTS/);
   await assert.rejects(run(`INSERT INTO users (id, username, display_name, kind, password_hash, pin_hash, created_at)
     VALUES ('dupe', 'SCHEMA_A', 'Tên Thử', 'member', '$test$hash', '$test$hash', ?)`, now), /UNIQUE constraint failed/);
-  await assert.rejects(run("INSERT INTO watchlist VALUES ('a-test', 'Không phải mẫu', 'sandbox-fixture')"), /WATCHLIST_FIXTURE_ONLY/);
+  await assert.rejects(run("INSERT INTO watchlist (account_id,reason,source) VALUES ('a-test', 'Không phải mẫu', 'sandbox-fixture')"), /WATCHLIST_FIXTURE_ONLY/);
   await assertBalanced();
   assert.deepEqual(await rows('PRAGMA foreign_key_check'), []);
   // A2/A5: restriction is mutable; risk is written only on leaving draft, once.
@@ -180,7 +180,7 @@ try {
     assert.equal(await scalar('SELECT COUNT(*) AS n FROM bank_cleanup'),0);
   }
   console.log('PASS ngoại lệ cleanup không cho xóa sổ cái/audit còn sống hay đổi chủ tài khoản thành viên');
-  console.log('PASS 12 tables, seeds/Luhn, atomic completion, balances, double-entry, duplicate completion, insufficient funds/batch rollback, late audit rollback, states, immutability and system topup');
+  console.log('PASS v2 tables, seeds/Luhn, atomic completion, balances, double-entry, duplicate completion, insufficient funds/batch rollback, late audit rollback, states, immutability and system topup');
 } finally { db.close(); }
 
 // Upgrade the historical empty marker and reopen without replaying seed or losing v1 data.
@@ -198,8 +198,8 @@ try {
     const upgraded = localDb(filename);
     try {
       assert.equal((await upgraded.prepare("SELECT balance FROM workspaces WHERE id = 'legacy'").first()).balance, 20000000);
-      assert.equal((await upgraded.prepare('SELECT COUNT(*) AS n FROM accounts').first()).n, 6);
-      assert.deepEqual((await upgraded.prepare('SELECT version FROM nhipan_schema ORDER BY version').all()).results.map(r => r.version), [0, 1, 2]);
+      assert.equal((await upgraded.prepare('SELECT COUNT(*) AS n FROM accounts').first()).n, 10);
+      assert.deepEqual((await upgraded.prepare('SELECT version FROM nhipan_schema ORDER BY version').all()).results.map(r => r.version), [0, 1, 2, 3]);
     } finally { upgraded.close(); }
   }
   console.log('PASS legacy v1 upgrade and idempotent reopen');

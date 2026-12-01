@@ -5,6 +5,7 @@ import { randomBytes } from 'node:crypto';
 
 // This DB is in memory, so a process-local random secret has the same lifetime.
 const env = { DB: localDb(), BANK_SECRET: process.env.BANK_SECRET || randomBytes(32).toString('hex'),
+  ANALYST_INVITE: process.env.ANALYST_INVITE ?? randomBytes(12).toString('hex'),
   ANALYST_USERS: process.env.ANALYST_USERS ?? 'chuyenvien',
   PBKDF2_ITERATIONS: process.env.PBKDF2_ITERATIONS || '100000' };
 const port = Number(process.env.PORT || 8787);
@@ -41,6 +42,7 @@ export const server = createServer(async (req, res) => {
   const actualPort=server.address().port;
   console.log('http://127.0.0.1:'+actualPort+'/bank.html');
   console.log('http://localhost:'+actualPort+'/bank.html');
+  console.log('Mã mời chuyên viên (máy dev): '+env.ANALYST_INVITE);
   console.log('Chuyên viên mẫu: '+env.ANALYST_USERS+' (đăng ký tên này trong giao diện).');
 });
 export function closeDevServer() {
