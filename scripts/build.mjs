@@ -31,13 +31,17 @@ async function build(options) {
 const assets = {};
 for (const [name, type] of Object.entries({
   'index.html': 'text/html', 'style.css': 'text/css', 'app.js': 'text/javascript',
-  'bank.html': 'text/html'
+  'bank.html': 'text/html', 'console.html': 'text/html'
 })) {
   assets['/' + name] = [type, await readFile('web/' + name, 'utf8')];
 }
 const bank = await build({entryPoints:['web/src/main.js'],bundle:true,format:'esm',platform:'browser',target:'es2022',write:false});
 assets['/bank.js'] = ['text/javascript', bank.outputFiles[0].text];
 assets['/bank.css'] = ['text/css', (await Promise.all(['tokens','base','components','screens'].map(name => readFile(`web/styles/${name}.css`, 'utf8')))).join('\n')];
+// The monitoring console is a separate app: own bundle and stylesheet, shared design tokens.
+const consoleApp = await build({entryPoints:['web/console/main.js'],bundle:true,format:'esm',platform:'browser',target:'es2022',write:false});
+assets['/console.js'] = ['text/javascript', consoleApp.outputFiles[0].text];
+assets['/console.css'] = ['text/css', (await Promise.all(['web/styles/tokens.css','web/console/console.css'].map(file => readFile(file, 'utf8')))).join('\n')];
 const entry = `
 import api from './api/worker.js';
 import bankApi from './api/v2/router.js';
