@@ -2,3 +2,8 @@ node_modules/
 dist/
 .wrangler/
 .site-release/
+.idea/
+
+# Regenerable red-team datasets and per-episode JSON dumps are kept local.
+evaluation/results/redteam-scenarios-*.jsonl
+evaluation/results/benchmark-*/redteam-benchmark-*.json
