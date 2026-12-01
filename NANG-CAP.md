@@ -88,7 +88,7 @@ Cùng đợt sửa, nâng cỡ chữ ở ≤520 px. Đo trên bản công khai: 
 
 ## 3. Việc phải xong trước hạn
 
-> **Cập nhật 01/12.** Việc 1–5 đã làm trên nhánh `claude/review-upgrade-plan-5f4d54`, chưa commit và chưa triển khai. Bốn bộ test tại máy qua; đã chạy lại luồng 6 triệu và bàn chuyên viên ở khung 320 và 375 px trên bản chạy tại máy. Khác với bảng: trần tạo phiên giữ 30 nhưng tính theo cửa sổ 6 phút (300/giờ) vì bảng `session_limits` có CHECK ≤ 30; câu trả lời Có và Chưa chắc đều lưu thành `hold`, chưa phân biệt được ở bàn chuyên viên. Còn lại: việc 6, 7, 8.
+> **Cập nhật 01/12.** Việc 1–5 đã làm trên nhánh `claude/review-upgrade-plan-5f4d54`, đã commit; từ chiều 01/12 có trên GitHub và trong bản đã triển khai. Bốn bộ test tại máy qua; đã chạy lại luồng 6 triệu và bàn chuyên viên ở khung 320 và 375 px trên bản chạy tại máy. Khác với bảng: trần tạo phiên giữ 30 nhưng tính theo cửa sổ 6 phút (300/giờ) vì bảng `session_limits` có CHECK ≤ 30; câu trả lời Có và Chưa chắc đều lưu thành `hold`, chưa phân biệt được ở bàn chuyên viên. Còn lại: việc 6, 7, 8.
 
 Mốc khóa tính năng theo kế hoạch gốc là 20:00 ngày 01/12, tức còn đúng một ngày làm sản phẩm. Thứ tự dưới đây là thứ tự ưu tiên; mỗi việc có điểm dừng nếu trễ.
 

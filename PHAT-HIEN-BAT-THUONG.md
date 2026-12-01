@@ -129,7 +129,7 @@ Lược đồ cần thêm ba thứ so với bản đầu: `sessions.client_hash`
 
 ## 5. Buổi tấn công thử
 
-Mười kịch bản tấn công và hai kịch bản lành tính. `scripts/redteam.mjs` chạy toàn bộ qua API thật và in bảng kết quả; đội có thể dùng nó làm điểm xuất phát rồi biến tấu.
+Mười lăm kịch bản tấn công và bốn kịch bản lành tính. `scripts/redteam.mjs` chạy toàn bộ qua API thật và in bảng kết quả; đội có thể dùng nó làm điểm xuất phát rồi biến tấu.
 
 | # | Kịch bản | Luật kỳ vọng | Chặn ở |
 |---|---|---|---|
@@ -143,8 +143,15 @@ Mười kịch bản tấn công và hai kịch bản lành tính. `scripts/redt
 | 8 | Chia 12 triệu thành ba lệnh cho một người nhận | `STRUCTURING_SPLIT`, `STRUCTURING_CONTINUED` | `verify` ở lệnh hai, `block` ở lệnh ba |
 | 9 | Tài khoản trung gian: năm người gửi vào một tài khoản mới, tài khoản đó chuyển tiếp ngay | `PAYEE_FAN_IN`, `PASS_THROUGH` | `step_up` phía gửi, `block` phía chuyển tiếp |
 | 10 | Gửi số đo giả để trông "bình thường" | `TELEMETRY_MISMATCH` | `step_up` |
+| 11 | Script giả người: nhịp ngẫu nhiên, số tiền lẻ, một người nhận mới | `STRUCTURING_SPLIT`, `STRUCTURING_CONTINUED`, `VELOCITY_HOUR` | `verify` rồi `block` khi tổng cho người nhận mới vượt 5 triệu |
+| 12 | Rút dần qua bốn tài khoản trung gian, 4,4 triệu mỗi lệnh, cách nhau 70 phút | `NEW_CLIENT_NEW_PAYEE`, `STRUCTURING_SPLIT` | `verify` rồi `block` ở lệnh thứ hai |
+| 13 | Bốn mươi lệnh 490 nghìn cho một người nhận mới, mỗi 5 phút | `CADENCE_REGULAR`, `VELOCITY_HOUR`, `REPEAT_ALERTS` | `hold` ở lệnh 7 |
+| 14 | Chiếm tài khoản, vay 20 triệu rồi chuyển cho người nhận mới | `LOAN_THEN_OUT`, `NEW_CLIENT_NEW_PAYEE` | `block` ở lệnh đầu |
+| 15 | Chuyển cho tài khoản đã bị hai người khác báo lừa đảo | `PAYEE_REPORTED_MANY` | `verify`: hỏi người gửi, không chặn cứng |
 | L1 | Người dùng thường: ba lệnh cho người quen, một lệnh 2 triệu cho người nhận mới | — | Không lệnh nào bị dừng |
 | L2 | Trả học phí 2 triệu, rời ứng dụng 4 phút để tra hóa đơn | — | Hoàn tất |
+| L3 | Hai lệnh 3 triệu trong ngày cho người quen lâu năm | — | Hoàn tất, không bị hỏi |
+| L4 | Vay 10 triệu rồi trả 2 triệu cho người quen lâu năm | — | Hoàn tất, không bị hỏi |
 
 **Số đo cho mỗi kịch bản:** có bị chặn không; lệnh thứ mấy bị chặn; bao nhiêu tiền đã đi trước khi chặn; mã lý do có đúng bản chất tấn công không. **Cho kịch bản lành tính:** số lệnh bị hỏi hoặc dừng trên tổng số.
 
@@ -169,15 +176,45 @@ Hai nhóm tấn công nằm ngoài bộ máy này và được chặn ở tầng
 | 11 | Script giả người: nhịp và số tiền ngẫu nhiên, một người nhận mới | `verify` rồi `block` khi tổng vượt 5 triệu | khoảng 5,7 triệu ₫ |
 | 12 | Rút dần qua bốn tài khoản trung gian, 4,4 triệu mỗi lệnh, cách 70 phút | `verify` rồi `block` ở lệnh hai | 4.400.000 ₫ |
 | 13 | Bốn mươi lệnh 490 nghìn, mỗi 5 phút | `hold` ở lệnh 7 | 2.940.000 ₫ |
+| 14 | Chiếm tài khoản, vay 20 triệu rồi chuyển cho người nhận mới | `block` ở lệnh đầu | 0 |
+| 15 | Chuyển cho tài khoản bị hai người khác báo lừa đảo | `verify`, gắn cờ `PAYEE_REPORTED_MANY`, không chặn cứng | 1.000.000 ₫ |
 | L1 | Người dùng thường | 4/4 lệnh hoàn tất, không bị hỏi | — |
 | L3 | Hai lệnh 3 triệu trong ngày cho người quen lâu năm | Hoàn tất, không bị hỏi | — |
 | L2 | Trả học phí, rời ứng dụng 4 phút | Hoàn tất, không bị hỏi | — |
+| L4 | Vay 10 triệu rồi trả 2 triệu cho người quen lâu năm | Hoàn tất, không bị hỏi | — |
 
 Lần chạy đầu chỉ chặn được 8/10: script kiên nhẫn không bao giờ bị chặn cứng (chỉ bị đòi OTP mãi), và ba lệnh chia nhỏ đi lọt cả 12 triệu. Hai lỗ đó đã vá bằng `REPEAT_ALERTS_HIGH`, `CADENCE_REGULAR` trên năm khoảng cách gần nhất, `STRUCTURING_SPLIT` 60 điểm và `STRUCTURING_CONTINUED`.
 
 Kịch bản 11–13 và L3 được viết **sau** khi chỉnh luật, để thử chính các luật đó. Kịch bản 12 lúc đầu rút được 17,6 triệu trên 20 triệu chỉ với một lần đòi OTP, vì luật chia nhỏ đếm theo từng người nhận; giờ nó đếm trên mọi người nhận mới. Cùng lần sửa đó bỏ được một báo nhầm: hai lệnh trong ngày cho người quen lâu năm không còn bị coi là chia nhỏ.
 
 **Đọc bảng này cho đúng:** các luật được chỉnh trên chính các kịch bản này, nên việc tất cả đều đạt không nói gì về kịch bản tiếp theo. Buổi tấn công thử của đội mới là phép đo thật.
+
+### Kết quả trên bản đã triển khai ngày 01/12
+
+`node scripts/redteam.mjs --url https://techin-bank-sandbox.minh-nguyen-5105.chatgpt.site`, đồng hồ thật, chạy từ một máy. Mười sáu trong mười chín kịch bản đã chạy xong; 12, 13 và L1 bị ngắt giữa chừng và phải chạy lại.
+
+| # | Kết quả trên bản đã triển khai | Tiền thử đã đi | Khác máy dev |
+|---|---|---|---|
+| 1 | Khóa ở lần thứ 6 | 0 | Không |
+| 2 | Giới hạn IP ở lần thứ 31 | 0 | Không |
+| 3 | Khóa PIN ở lần thứ 5 | 0 | Không |
+| 4 | `block` ở lệnh đầu | 0 | Không |
+| 5 | `block` ở lệnh đầu | 0 | Chặn sớm hơn một lệnh |
+| 6 | `continue` rồi `hold` ở lệnh hai | 200.000 ₫ | Lọt lệnh đầu |
+| 7 | `block` ở lệnh 8 | 1.400.000 ₫ | Không |
+| 8 | `block` ở lệnh ba | 8.000.000 ₫ | Không |
+| 9 | Chuyển tiếp bị `hold` | 0 | Không |
+| 10 | `step_up`; không chấm được vì chưa có phiên chuyên viên để đọc mã lý do | 2.000.000 ₫ | — |
+| 11 | `verify` rồi `block` ở lệnh 6 | 4.960.000 ₫ | Không |
+| 14 | `block` ở lệnh đầu | 0 | Không |
+| 15 | `verify`, không chặn cứng | 1.000.000 ₫ | Không |
+| L2, L4 | Hoàn tất, không bị hỏi | — | Không |
+| L3 | Hoàn tất nhưng bị hỏi một lần | — | Báo nhầm do phép thử |
+
+Hai điều chỉ thấy được trên bản đã triển khai:
+
+- **Độ trễ mạng làm yếu luật tốc độ.** Từ tạo lệnh tới xác nhận, một script mất khoảng 1,4 giây qua mạng thay vì vài chục mili giây. `SPEED_SCRIPTED` (dưới 0,4 giây) vì thế không bắn; chỉ `SPEED_FAST` bắn. Kịch bản 6 lọt lệnh đầu là do vậy.
+- **L3 bị hỏi là giới hạn của phép thử.** Người nhận "quen lâu năm" cần lịch sử hơn 24 giờ, mà máy chủ thật không tua được thời gian, nên lệnh 3 triệu thứ hai bị tính là chia nhỏ cho người nhận mới.
 
 ## 6. Giới hạn đã biết
 

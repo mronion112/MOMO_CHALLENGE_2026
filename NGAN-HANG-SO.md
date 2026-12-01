@@ -2,7 +2,15 @@
 
 Soạn 23:50 ngày 30/11/2026, nối tiếp [NANG-CAP.md](NANG-CAP.md). Mục tiêu: biến ví thử một màn hình thành một ứng dụng ngân hàng số mô phỏng đầy đủ (đăng ký, đăng nhập, tài khoản, chuyển tiền nội bộ, sao kê, danh bạ, nạp tiền thử, thông báo), để bước hỏi thêm của TechIn Bank diễn ra trong một bối cảnh trông và chạy như thật.
 
-> **Trạng thái 01:00 ngày 01/12.** Các gói A0–A7, A9 (phần kiểm thử), B1–B3, C0–C6 đã xong và nằm trên `main` (commit `54bdfb6`). Chưa làm: A8 (triển khai), B4 (thí điểm người thật), B5, C7 (kịch bản CDP và ảnh), bốn tệp nộp.
+> **Trạng thái 16:45 ngày 01/12 (mới nhất).** Giai đoạn 2 ([GIAI-DOAN-2.md](GIAI-DOAN-2.md)) đã xong, dự án đổi tên hẳn thành TechIn Bank, mã nguồn đã lên GitHub và ngân hàng số đã chạy công khai.
+>
+> - **Bản đã triển khai:** https://techin-bank-sandbox.minh-nguyen-5105.chatgpt.site (`/bank.html` cho khách hàng, `/console.html` cho chuyên viên, `/` là ví v1). Site riêng, cơ sở dữ liệu riêng, công khai không cần đăng nhập; bản dự phòng `nhip-an-bgk` không đổi. Đã áp migration `0000`–`0003`; đã đặt `BANK_SECRET`, `ANALYST_USERS=chuyenvien`, `ANALYST_INVITE`.
+> - **Mã nguồn:** `main`, `role/web`, `role/ai` trên https://github.com/mronion112/MOMO_CHALLENGE_2026, cùng một commit. GitHub Actions (`.github/workflows/ci.yml`) chạy mọi bộ kiểm; lần đẩy không tự kích hoạt trên kho này nên phải bấm chạy tay.
+> - **Đã kiểm:** mười bộ kiểm và 15 kịch bản tấn công, 4 lành tính qua trên máy và trên GitHub Actions; trên bản đã triển khai, 12 trong 13 kịch bản tấn công đã chạy xong đều bị chặn hoặc gắn cờ (bảng ở [PHAT-HIEN-BAT-THUONG.md](PHAT-HIEN-BAT-THUONG.md) mục 5); 15 màn khách hàng ở 375 px giả lập Android; các nút đóng băng, gỡ hạn chế, thêm cảnh báo của chuyên viên; khóa và mở khóa khẩn cấp.
+> - **Chưa kiểm:** điện thoại thật và Safari; quét QR bằng camera; trả nợ khoản vay trên trình duyệt; cài lên màn hình chính; kịch bản 10 trên bản đã triển khai (cần phiên chuyên viên); kịch bản 12, 13, L1 trên bản đã triển khai (đang chạy lại).
+> - **Còn lại:** đăng ký tài khoản chuyên viên trên bản đã triển khai; buổi tấn công thử của đội; B4 (thí điểm người thật); bốn tệp nộp.
+
+> **Trạng thái 01:00 ngày 01/12 (bản ghi cũ, giữ để đối chiếu; khối mới nhất ở ngay trên).** Các gói A0–A7, A9 (phần kiểm thử), B1–B3, C0–C6 đã xong và nằm trên `main` (commit `54bdfb6`). Chưa làm: A8 (triển khai), B4 (thí điểm người thật), B5, C7 (kịch bản CDP và ảnh), bốn tệp nộp.
 >
 > - **Ai làm:** business-01 (A) làm backend; business-03 (C) làm giao diện; business-02 và tài khoản Codex mặc định hết hạn mức nên Fable làm thay phần B (chính sách v4, bộ máy rủi ro, bộ gom dữ kiện, bộ tấn công thử) và giao API bàn chuyên viên cho A. Các lane không commit; Fable chạy lại kiểm thử, xem trên trình duyệt rồi mới commit và ghép.
 > - **Đã kiểm trên máy:** mọi bộ test qua (`smoke.mjs`, `smoke-v2.mjs`, `schema-check.mjs`, `http-check.mjs`, `risk/test.mjs`, `risk/engine.test.mjs`, `e2e/bank-api.mjs`, `android/qa/check.mjs` 135/135); `scripts/redteam.mjs` đạt 13 kịch bản tấn công và 3 lành tính; trên trình duyệt với máy chủ dev: đăng ký, dùng thử ngay, chuyển 2 triệu có PIN và OTP giữa hai người dùng (số dư 18 và 22 triệu), nhánh hỏi thêm với cả ba câu trả lời, bàn chuyên viên phạm vi của tôi và tất cả, tám màn ở 320 px không cuộn ngang.

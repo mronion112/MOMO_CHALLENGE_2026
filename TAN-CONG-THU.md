@@ -90,4 +90,7 @@ Với kịch bản viết được thành script, thêm thẳng vào `scripts/re
 - Câu hỏi `verify` không chặn được kẻ chiếm tài khoản.
 - OTP mô phỏng hiện ngay trong ứng dụng, nên trong sandbox `step_up` không cản được ai đã vào được tài khoản.
 - Điểm số của luật đặt tay, chỉnh trên chính bộ kịch bản có sẵn.
+- Chia 12 triệu thành ba lệnh cho một người nhận mới: 8 triệu đi trước khi bị chặn ở lệnh thứ ba.
+- Trên bản đã triển khai, độ trễ mạng (khoảng 1,4 giây từ tạo lệnh tới xác nhận) làm luật "thao tác tự động" dưới 0,4 giây không bắn; chỉ luật "nhanh hơn thao tác tay" bắn.
+- Hạn mức đăng nhập tính theo IP: 30 lần mỗi 6 phút. Cả đội ngồi chung một mạng thì một người dò mật khẩu sẽ khóa đăng nhập của cả nhóm trong 6 phút.
 - Băm mật khẩu mặc định 100.000 vòng PBKDF2, dưới mức 600.000 OWASP khuyến nghị.

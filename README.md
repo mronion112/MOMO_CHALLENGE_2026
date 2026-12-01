@@ -48,7 +48,7 @@ Mở `http://127.0.0.1:8787`. Máy chủ phát triển dùng SQLite trong bộ n
 
 ## Ngân hàng số sandbox
 
-Giao diện `/bank.html` đã nối API v2 thật: đăng ký/khách/đăng nhập, sao kê, chuyển tiền PIN/OTP, danh bạ, thông báo và bàn chuyên viên. Dùng **Node.js 24**, chạy `npm ci`, `npm run build`, rồi `node scripts/dev.mjs`. Mở `http://localhost:8787/bank.html` hoặc `http://127.0.0.1:8787/bank.html`. DB nằm trong bộ nhớ và mất khi tắt máy chủ. Dev in tên chuyên viên mẫu `chuyenvien`; tự đăng ký tên đó để thử bàn chuyên viên. OTP mô phỏng nằm trong hộp thư của chính người gửi. [Hợp đồng v2](contracts/v2.md)
+Giao diện `/bank.html` đã nối API v2 thật: đăng ký/khách/đăng nhập, sao kê, chuyển tiền PIN/OTP, danh bạ, thông báo, vay, hóa đơn, khóa khẩn cấp và báo lừa đảo. Chuyên viên dùng ứng dụng riêng ở `/console.html`. Dùng **Node.js 24**, chạy `npm ci`, `npm run build`, rồi `node scripts/dev.mjs`. Mở `http://localhost:8787/bank.html` hoặc `http://127.0.0.1:8787/bank.html`. DB nằm trong bộ nhớ và mất khi tắt máy chủ. Dev in tên chuyên viên mẫu `chuyenvien`; đăng ký tên đó ở `/console.html` kèm mã mời mà dev in ra lúc khởi động. OTP mô phỏng nằm trong hộp thư của chính người gửi. [Hợp đồng v2](contracts/v2.md)
 
 | Biến môi trường | Ý nghĩa |
 |---|---|
@@ -69,12 +69,16 @@ node risk/engine.test.mjs
 node scripts/schema-check.mjs
 node scripts/smoke-v2.mjs
 node scripts/http-check.mjs
+node e2e/bank-api.mjs
+node e2e/bank-passive.mjs
+node web/console/check.mjs
+node android/qa/check.mjs
 node scripts/redteam.mjs
 ```
 
 `node scripts/redteam.mjs` dùng DB riêng và đồng hồ ảo để chạy 15 ca tấn công, 4 ca lành tính. Để đánh qua HTTP: giữ dev server chạy ở cửa sổ khác rồi dùng `node scripts/redteam.mjs --url http://127.0.0.1:8787`; thay URL bằng origin sandbox của đội khi thử triển khai. Chế độ `--url` tạo dữ liệu trên máy chủ đích, chờ thời gian thực nên mất vài phút; `--only 4,6` chọn ca. Chỉ chạy trên sandbox được phép thử.
 
-Khi triển khai: build lại `dist/server/index.js`, gắn D1 binding `DB`, áp migration theo thứ tự `0000_init.sql` → `0001_bank.sql` → `0002_expiry.sql` → `0003_phase2.sql` (DB đã có các bản trước chỉ áp bản còn thiếu), đặt `BANK_SECRET`, `ANALYST_USERS`, `ANALYST_INVITE` và phục vụ cùng origin qua HTTPS. Giữ riêng hai `Set-Cookie`, không cache JSON v2; cookie dùng HttpOnly/SameSite=Lax/Path=/ và Secure trên HTTPS. Dùng IP từ proxy tin cậy cho hạn mức; dev chỉ nghe loopback. Cấp trước tài khoản chuyên viên được bảo vệ trước khi mở đăng ký công khai: allowlist username tự nó không ngăn người khác đăng ký chiếm tên. Chưa triển khai hay đổi URL công khai trong đợt này.
+Khi triển khai: build lại `dist/server/index.js`, gắn D1 binding `DB`, áp migration theo thứ tự `0000_init.sql` → `0001_bank.sql` → `0002_expiry.sql` → `0003_phase2.sql` (DB đã có các bản trước chỉ áp bản còn thiếu), đặt `BANK_SECRET`, `ANALYST_USERS`, `ANALYST_INVITE` và phục vụ cùng origin qua HTTPS. Giữ riêng hai `Set-Cookie`, không cache JSON v2; cookie dùng HttpOnly/SameSite=Lax/Path=/ và Secure trên HTTPS. Dùng IP từ proxy tin cậy cho hạn mức; dev chỉ nghe loopback. Cấp trước tài khoản chuyên viên được bảo vệ trước khi mở đăng ký công khai: allowlist username tự nó không ngăn người khác đăng ký chiếm tên. Bản đang chạy: https://techin-bank-sandbox.minh-nguyen-5105.chatgpt.site, triển khai ngày 01/12 thành một site riêng; địa chỉ `nhip-an-bgk` của ví v1 không đổi.
 
 Mỗi lần tạo phiên mới, một batch dọn phiên/khách/OTP hết hạn và bản ghi chống lặp, giới hạn tần suất quá 24 giờ. Xóa danh tính, PIN, danh bạ, thông báo, audit riêng và lệnh chưa ghi sổ có thể xóa của khách; tài khoản cần cho lịch sử đối ứng chuyển sang chủ hệ thống vô danh, đóng băng và không thể đăng nhập. Giữ nguyên cả hai vế sổ cái cùng audit của tài khoản còn sống. Lookup vẫn xác nhận tên khi nhập đúng số tài khoản; lookup/tạo lệnh/lưu người nhận dùng chung hạn mức 30 lượt/phút/người để giảm dò số, không cam kết che sự tồn tại của số hợp lệ.
 
