@@ -305,7 +305,8 @@ try {
   // Inject a read failure in fact gathering, through the binding rather than changing engine code.
   const normalDb=env.DB;
   env.DB={...normalDb,batch:async statements => {
-    if (statements.length===5) throw new Error('Synthetic unavailable fact store');
+    // gatherFacts is the only reader that sends exactly seven statements in one batch.
+    if (statements.length===7) throw new Error('Synthetic unavailable fact store');
     return normalDb.batch(statements);
   }};
   try {
@@ -556,7 +557,7 @@ try {
   const both=new Promise(resolve=> { releaseBoth=resolve; });
   env.DB={...binding,batch:async statements=> {
     const result=await binding.batch(statements);
-    if (statements.length===5) { if (++arrivals===2) releaseBoth(); await both; }
+    if (statements.length===7) { if (++arrivals===2) releaseBoth(); await both; }
     return result;
   }};
   try {
@@ -571,7 +572,7 @@ try {
   const entered=new Promise(resolve=> { arrived=resolve; }), resume=new Promise(resolve=> { release=resolve; });
   env.DB={...binding,batch:async statements=> {
     const result=await binding.batch(statements);
-    if (statements.length===5) { arrived(); await resume; } return result;
+    if (statements.length===7) { arrived(); await resume; } return result;
   }};
   try {
     const inflight=confirm(logoutRace,logoutDraft,logoutOtp,401);
