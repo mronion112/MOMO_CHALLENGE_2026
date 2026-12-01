@@ -1,0 +1,35 @@
+name: CI
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Wallet v1 and risk model
+        run: |
+          node scripts/smoke.mjs
+          node risk/test.mjs
+          node risk/engine.test.mjs
+          node android/qa/check.mjs
+      - name: Schema migrations
+        run: node scripts/schema-check.mjs
+      - name: Bank API
+        run: |
+          node scripts/smoke-v2.mjs
+          node scripts/http-check.mjs
+          node e2e/bank-api.mjs
+          node e2e/bank-passive.mjs
+          node web/console/check.mjs
+      - name: Red-team scenarios (in-process, virtual clock)
+        run: node scripts/redteam.mjs

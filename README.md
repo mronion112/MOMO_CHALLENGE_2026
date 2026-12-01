@@ -2,6 +2,17 @@
 
 [Mở ví thử và bàn chuyên viên](https://nhip-an-bgk.minh-nguyen-5105.chatgpt.site)
 
+[Mở TechIn Bank sandbox](https://techin-bank-sandbox.minh-nguyen-5105.chatgpt.site/bank.html) · [Trung tâm giám sát](https://techin-bank-sandbox.minh-nguyen-5105.chatgpt.site/console.html) · [Hướng dẫn buổi tấn công thử](TAN-CONG-THU.md)
+
+| Cần tìm | Ở đâu |
+|---|---|
+| Lược đồ cơ sở dữ liệu | [`drizzle/`](drizzle/): `0000_init` (ví v1), `0001_bank`, `0002_expiry`, `0003_phase2`, áp theo thứ tự trong `meta/_journal.json` |
+| Hợp đồng API | [`contracts/v1.md`](contracts/v1.md), [`contracts/v2.md`](contracts/v2.md) |
+| Backend | [`api/`](api/) (Worker chuẩn Fetch, D1), luật rủi ro ở [`risk/`](risk/) và [`api/v2/risk-facts.js`](api/v2/risk-facts.js) |
+| Giao diện | [`web/src/`](web/src/) (khách hàng), [`web/console/`](web/console/) (chuyên viên), [`web/styles/`](web/styles/) |
+| Kiểm thử và tấn công thử | [`scripts/`](scripts/), [`e2e/`](e2e/); GitHub Actions chạy toàn bộ ở [`.github/workflows/ci.yml`](.github/workflows/ci.yml) |
+| Kế hoạch và thiết kế | [KE-HOACH.md](KE-HOACH.md), [NGAN-HANG-SO.md](NGAN-HANG-SO.md), [GIAI-DOAN-2.md](GIAI-DOAN-2.md), [PHAT-HIEN-BAT-THUONG.md](PHAT-HIEN-BAT-THUONG.md) |
+
 [Tải APK Android 0.2.0](https://github.com/giaminhh041223/nhip-an-android-downloads/releases/download/v0.2.0/Nhip-An-0.2.0.apk) · [Bản Android sáu bước, hợp đồng tích hợp và lịch làm việc tới 02/12](android/README.md)
 
 Mỗi trình duyệt được cấp một ví riêng với 20.000.000 đồng mô phỏng. Chọn người nhận, nhập số tiền rồi xem lại. Chuyển 6.000.000 đồng cho người nhận mới sẽ yêu cầu kiểm tra thêm theo chính sách ngữ cảnh. Chọn dừng để giữ lệnh, sau đó mở bàn chuyên viên để tra cùng mã ca và so sánh ba chính sách. Ví dùng người nhận hư cấu. Tùy chọn ghi số đo thao tác mặc định tắt.
@@ -44,6 +55,7 @@ Giao diện `/bank.html` đã nối API v2 thật: đăng ký/khách/đăng nh�
 | `BANK_SECRET` | Khóa ngẫu nhiên mật mã dài ít nhất 32 ký tự, bảo vệ đối chiếu retry và tái sinh OTP. Dev tự sinh nếu thiếu. DB lâu dài phải dùng secret ổn định, không lưu trong mã nguồn/log; chưa có keyring để xoay khóa. |
 | `PBKDF2_ITERATIONS` | Số vòng băm password/PIN, mặc định `100000`; xác thực đúng sẽ cập nhật hash theo cấu hình. |
 | `ANALYST_USERS` | Danh sách username chuyên viên, ngăn bằng dấu phẩy, không phân biệt hoa/thường. Dev mặc định `chuyenvien`; triển khai phải chỉ định các tài khoản do đội kiểm soát. |
+| `ANALYST_INVITE` | Mã mời bắt buộc khi đăng ký một tên nằm trong `ANALYST_USERS`. Chưa đặt thì không ai đăng ký được chuyên viên. Dev tự sinh và in ra lúc khởi động. |
 
 Password/PIN dùng PBKDF2-HMAC-SHA256, salt ngẫu nhiên 16 byte. Mặc định **100.000 vòng, dưới khuyến nghị 600.000 vòng của [OWASP](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html#pbkdf2)**: sandbox ưu tiên độ trễ và ngân sách CPU khi thử đông người, trong khi chưa có benchmark trên nền tảng triển khai. Đây là đánh đổi của bản thử; trước triển khai cần đo bằng `node scripts/bench-hash.mjs` và trên Worker thực, rồi cấu hình số vòng/ngân sách CPU phù hợp. Không suy CPU Worker từ phép đo máy cá nhân.
 
@@ -60,9 +72,9 @@ node scripts/http-check.mjs
 node scripts/redteam.mjs
 ```
 
-`node scripts/redteam.mjs` dùng DB riêng và đồng hồ ảo để chạy 13 ca tấn công, 3 ca lành tính. Để đánh qua HTTP: giữ dev server chạy ở cửa sổ khác rồi dùng `node scripts/redteam.mjs --url http://127.0.0.1:8787`; thay URL bằng origin sandbox của đội khi thử triển khai. Chế độ `--url` tạo dữ liệu trên máy chủ đích, chờ thời gian thực nên mất vài phút; `--only 4,6` chọn ca. Chỉ chạy trên sandbox được phép thử.
+`node scripts/redteam.mjs` dùng DB riêng và đồng hồ ảo để chạy 15 ca tấn công, 4 ca lành tính. Để đánh qua HTTP: giữ dev server chạy ở cửa sổ khác rồi dùng `node scripts/redteam.mjs --url http://127.0.0.1:8787`; thay URL bằng origin sandbox của đội khi thử triển khai. Chế độ `--url` tạo dữ liệu trên máy chủ đích, chờ thời gian thực nên mất vài phút; `--only 4,6` chọn ca. Chỉ chạy trên sandbox được phép thử.
 
-Khi triển khai: build lại `dist/server/index.js`, gắn D1 binding `DB`, áp migration theo thứ tự `0000_init.sql` → `0001_bank.sql` → `0002_expiry.sql` (DB đã có 0000/0001 chỉ áp 0002), đặt ba biến trên và phục vụ cùng origin qua HTTPS. Giữ riêng hai `Set-Cookie`, không cache JSON v2; cookie dùng HttpOnly/SameSite=Lax/Path=/ và Secure trên HTTPS. Dùng IP từ proxy tin cậy cho hạn mức; dev chỉ nghe loopback. Cấp trước tài khoản chuyên viên được bảo vệ trước khi mở đăng ký công khai: allowlist username tự nó không ngăn người khác đăng ký chiếm tên. Chưa triển khai hay đổi URL công khai trong đợt này.
+Khi triển khai: build lại `dist/server/index.js`, gắn D1 binding `DB`, áp migration theo thứ tự `0000_init.sql` → `0001_bank.sql` → `0002_expiry.sql` → `0003_phase2.sql` (DB đã có các bản trước chỉ áp bản còn thiếu), đặt `BANK_SECRET`, `ANALYST_USERS`, `ANALYST_INVITE` và phục vụ cùng origin qua HTTPS. Giữ riêng hai `Set-Cookie`, không cache JSON v2; cookie dùng HttpOnly/SameSite=Lax/Path=/ và Secure trên HTTPS. Dùng IP từ proxy tin cậy cho hạn mức; dev chỉ nghe loopback. Cấp trước tài khoản chuyên viên được bảo vệ trước khi mở đăng ký công khai: allowlist username tự nó không ngăn người khác đăng ký chiếm tên. Chưa triển khai hay đổi URL công khai trong đợt này.
 
 Mỗi lần tạo phiên mới, một batch dọn phiên/khách/OTP hết hạn và bản ghi chống lặp, giới hạn tần suất quá 24 giờ. Xóa danh tính, PIN, danh bạ, thông báo, audit riêng và lệnh chưa ghi sổ có thể xóa của khách; tài khoản cần cho lịch sử đối ứng chuyển sang chủ hệ thống vô danh, đóng băng và không thể đăng nhập. Giữ nguyên cả hai vế sổ cái cùng audit của tài khoản còn sống. Lookup vẫn xác nhận tên khi nhập đúng số tài khoản; lookup/tạo lệnh/lưu người nhận dùng chung hạn mức 30 lượt/phút/người để giảm dò số, không cam kết che sự tồn tại của số hợp lệ.
 
