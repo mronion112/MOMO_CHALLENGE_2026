@@ -1,0 +1,4 @@
+/* Monitoring console styles. Design tokens come from web/styles/tokens.css, concatenated before this file. */
+* { box-sizing:border-box; }
+body { margin:0; background:var(--canvas); color:var(--ink); font:15px/1.55 var(--sans); }
+main { padding:24px; }
