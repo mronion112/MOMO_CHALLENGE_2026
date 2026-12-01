@@ -2,6 +2,8 @@
 
 Bản soạn đêm 30/11/2026 trên commit `0cd3970`, trả lời hồ sơ review gửi Fable (`output/pdf/Nhip-An-ho-so-review-Fable.pdf`, chưa nằm trong git). Tài liệu gồm ba phần: hiện trạng, năm phát hiện xếp theo mức ảnh hưởng, và phương án nâng cấp chia hai chặng — trước hạn nộp và sau cuộc thi để đạt mức sản phẩm thị trường.
 
+> Đây là review lịch sử trên commit nêu trên; các phát hiện phản ánh trạng thái lúc review, không phải toàn bộ trạng thái hiện tại. Báo cáo benchmark/UI mới nhất ở [REPORT-BENCHMARK-2026-12-01.md](REPORT-BENCHMARK-2026-12-01.md), còn các giới hạn và nội dung chưa có dữ liệu người thật vẫn cần đọc cùng tài liệu này.
+
 **Kết luận ngắn.** Phần lõi kỹ thuật (sổ cái, chống lặp, cách ly phiên, kiểm thử) đã ở mức tốt hơn nhiều bản dự thi. Ba điểm đang kéo bài xuống là: (1) chữ tiếng Việt vỡ dấu ngay tiêu đề trên Windows, (2) phần "AI" hiện tương đương hai ngưỡng cố định và chưa có một phiên người thật nào, (3) màn hỏi thêm nói ngôn ngữ hệ thống và không ghi lại câu trả lời của người gửi. Cả ba sửa được trong ngày 01/12 nếu không mở thêm phạm vi.
 
 ---

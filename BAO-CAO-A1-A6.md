@@ -2,6 +2,8 @@
 
 Đã giao A2, bổ sung lược đồ, A1, A3, A4, A5, A6 và hai endpoint sandbox trên main. Không commit, không chạy git ghi, không triển khai công khai. Backend chạy được bằng bản dựng và máy chủ dev; giao diện bank của lane C vẫn là mock.
 
+> Đây là ảnh chụp trạng thái lane A tại thời điểm bàn giao, trước khi ghép giao diện và thêm benchmark red-team. Không dùng câu “giao diện bank vẫn là mock” làm mô tả hiện trạng. Kết quả local mới nhất nằm trong [REPORT-MVP.md](REPORT-MVP.md) và [REPORT-BENCHMARK-2026-12-01.md](REPORT-BENCHMARK-2026-12-01.md).
+
 ## Tệp nguồn
 
 | Nhóm | Tệp |

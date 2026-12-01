@@ -87,17 +87,17 @@ Kết quả: `{ engineVersion, score, action, reasons[{code, points, text}], beh
 | Người nhận bị báo | `PAYEE_REPORTED` / `_MANY` | 20 / 60 | Một / từ hai khách hàng khác đã báo lừa đảo tài khoản nhận |
 | Nhập liệu | `DICTATED_PAYEE` | 20 | Số tài khoản người nhận mới được gõ với từ 3 quãng dừng 1,5–10 giây và không dán: giống đang nghe đọc. Luật duy nhất dựa vào số đo từ trình duyệt; 20 điểm một mình không đổi kết quả |
 | | `PAYEE_FAN_IN` | 40 | Tài khoản nhận mở dưới 7 ngày, nhận từ 5 người gửi khác nhau trong 24 giờ |
-| Chiếm tài khoản | `CREDENTIAL_CHANGE` | 30 | Đổi mật khẩu hoặc PIN trong 30 phút qua |
+| Chiếm tài khoản | `CREDENTIAL_CHANGE` | 20 | Đổi mật khẩu hoặc PIN trong 30 phút qua; tín hiệu hỗ trợ, một mình không ép OTP |
 | | `NEW_CLIENT` | 25 | Trình duyệt hoặc mạng chưa từng thấy ở tài khoản đã có lịch sử |
 | | `NEW_CLIENT_NEW_PAYEE` | 35 | Thiết bị lạ và người nhận mới |
 | | `FAILED_LOGINS` | 25 | Từ 5 lần đăng nhập sai trong 24 giờ |
 | | `PIN_RETRIES` | 20 | Sai PIN từ 2 lần trước khi đúng |
-| | `MANY_SESSIONS` | 15 | Từ 3 phiên cùng lúc |
+| | `MANY_SESSIONS` | 30 | Từ 3 phiên cùng lúc |
 | Tự động hóa | `SPEED_FAST` / `SPEED_SCRIPTED` | 50 / 100 | Tạo lệnh tới xác nhận dưới 1,5 giây / dưới 0,4 giây |
 | | `CADENCE_BURST` | 40 | Cách lệnh trước dưới 3 giây |
 | | `CADENCE_REGULAR` | 40 | Năm khoảng cách gần nhất giữa các lệnh đều như máy (hệ số biến thiên dưới 0,05) |
 | | `TELEMETRY_MISMATCH` | 40 | Số đo trình duyệt khai dài hơn thời gian máy chủ đo được |
-| Lệch so với chính mình | `AMOUNT_VS_SELF` / `_HIGH` | 20 / 35 | Người nhận mới, số tiền trên 5 lần / 20 lần trung vị và vượt mức cao nhất từng chuyển |
+| Lệch so với chính mình | `AMOUNT_VS_SELF` / `_HIGH` | 30 / 35 | Người nhận mới; luật thường áp dụng trên 9× trung vị, cao hơn mức cao nhất và không quá 20×; luật `_HIGH` áp dụng trên 20× trung vị và cao hơn mức cao nhất |
 | | `YOUNG_ACCOUNT_LARGE` | 15 | Tài khoản mở dưới 10 phút chuyển trên 5 triệu |
 
 **Người nhận được coi là mới trong 24 giờ đầu** kể từ lệnh hoàn tất đầu tiên, để một lệnh nhỏ trót lọt không biến tài khoản lạ thành người quen cho các lệnh sau.
@@ -239,3 +239,18 @@ Hai điều chỉ thấy được trên bản đã triển khai:
 3. Khi có vài nghìn: cây tăng cường trên chính các dữ kiện này, chạy bóng bên cạnh bảng điểm trước khi thay.
 4. Hồ sơ theo giờ trong ngày của từng khách (phân phối von Mises của Bahnsen) khi tài khoản sống đủ lâu.
 5. Mô hình chuỗi và đồ thị chỉ có nghĩa khi có đối tác cung cấp dữ liệu thật.
+
+## Cập nhật benchmark local ngày 01/12/2026
+
+Engine hiện tại là `risk-engine-v2`. Trọng số ở bảng luật phía trên là nguồn chuẩn: `CREDENTIAL_CHANGE` 20 điểm, `MANY_SESSIONS` 30 điểm, `AMOUNT_VS_SELF` 30 điểm với ngưỡng 9× trung vị cá nhân (các điều kiện mức tối đa vẫn áp dụng).
+
+Benchmark 10.000 episode, seed `20261201`, giữ family locked test ngoài development/validation:
+
+| Phạm vi locked test | Episode | Accuracy | Precision | Recall | F1 | FPR |
+|---|---:|---:|---:|---:|---:|---:|
+| Toàn bộ | 1.739 | 74,99% | 100,00% | 49,94% | 66,62% | 0,00% |
+| Fraud-detection episode scope | 1.086 | 100,00% | 100,00% | 100,00% | 100,00% | 0,00% |
+
+Scope fraud-detection loại 217 episode API-integrity và 436 episode thuộc 218 cặp attack/benign có facts/features giống hệt nhau. Vì vậy kết quả 100% chỉ áp dụng cho episode-level scope này; transaction-level recall toàn bộ là 37,48%, và transaction-level recall của scope là 50,00%. Không dùng số 100% làm điểm chung hoặc tuyên bố hiệu quả thực tế. Báo cáo đầy đủ và lệnh tái chạy ở [REPORT-BENCHMARK-2026-12-01.md](REPORT-BENCHMARK-2026-12-01.md); benchmark phương pháp ở [evaluation/redteam-benchmark.md](evaluation/redteam-benchmark.md).
+
+Giao diện chuyển tiền hiện có cảnh báo tiếng Việt cho step-up, verify, hold và block. Demo takeover 18.810.000₫ bị chặn, số dư không đổi; ảnh ở [màn khách hàng](evaluation/results/live-demo-optimized-20261201/account-takeover-v2/05-customer-decision.png) và dữ liệu quan sát ở [demo-evidence.json](evaluation/results/live-demo-optimized-20261201/account-takeover-v2/demo-evidence.json).

@@ -46,6 +46,20 @@ node scripts/dev.mjs
 
 Mở `http://127.0.0.1:8787`. Máy chủ phát triển dùng SQLite trong bộ nhớ. Bản trực tuyến đóng gói giao diện và Worker vào một mô-đun, lưu trạng thái bằng D1. Lược đồ và migration ở `drizzle/`. Hợp đồng API, cookie phiên và khóa chống lặp nằm trong [hợp đồng v1](contracts/v1.md).
 
+## Red-team benchmark cục bộ
+
+Generator và benchmark dùng scenario tổng hợp, seed cố định, không gọi dịch vụ bên ngoài. Benchmark mặc định tạo 10.000 episode và chấm trực tiếp engine hiện tại; verify/step_up là hành động phát hiện hoặc yêu cầu thêm bước, còn hold/block mới được tính là chặn cứng. Hướng dẫn và phương pháp đo ở [evaluation/redteam-benchmark.md](evaluation/redteam-benchmark.md).
+
+Lệnh chạy:
+
+    node scripts/redteam-batch.mjs --episodes 10000 --seed 20261201
+    node scripts/benchmark-redteam.mjs --episodes 10000 --seed 20261201 --api-integration
+    node e2e/redteam-live-demo.mjs --scenario account-takeover --headed --keep-open
+
+Có thể thay family bằng automation, account-takeover, benign, hoặc một ID kịch bản; điều chỉnh users, beneficiaries, intensity, time-scale, device-state, session-state. Demo mở hai tab UI thật, dùng SQLite bộ nhớ mới, và lưu ảnh cùng demo-evidence.json dưới evaluation/results/live-demo/. Chọn trình duyệt bằng BROWSER_PATH nếu không dò được Chromium, Chrome hoặc Edge tự động. Ví dụ demo: scenario normal (benign cũng được chấp nhận) và false-positive.
+
+Kết quả lần chạy tối ưu ngày 01/12/2026, giới hạn benchmark và ảnh UI takeover ở [báo cáo benchmark MVP](REPORT-BENCHMARK-2026-12-01.md); [index JSON/CSV/Markdown theo lần chạy](evaluation/results/README.md) chỉ rõ artifact chuẩn và các lần chạy lịch sử. Hướng dẫn phương pháp ở [evaluation/redteam-benchmark.md](evaluation/redteam-benchmark.md).
+
 ## Ngân hàng số sandbox
 
 Giao diện `/bank.html` đã nối API v2 thật: đăng ký/khách/đăng nhập, sao kê, chuyển tiền PIN/OTP, danh bạ, thông báo, vay, hóa đơn, khóa khẩn cấp và báo lừa đảo. Chuyên viên dùng ứng dụng riêng ở `/console.html`. Dùng **Node.js 24**, chạy `npm ci`, `npm run build`, rồi `node scripts/dev.mjs`. Mở `http://localhost:8787/bank.html` hoặc `http://127.0.0.1:8787/bank.html`. DB nằm trong bộ nhớ và mất khi tắt máy chủ. Dev in tên chuyên viên mẫu `chuyenvien`; đăng ký tên đó ở `/console.html` kèm mã mời mà dev in ra lúc khởi động. OTP mô phỏng nằm trong hộp thư của chính người gửi. [Hợp đồng v2](contracts/v2.md)

@@ -1,0 +1,64 @@
+{
+  "schemaVersion": 1,
+  "demoVersion": "techin-live-ui-demo-v1",
+  "scenario": "account-takeover",
+  "generatedAt": "2026-12-01T14:26:56.806Z",
+  "executionBoundary": {
+    "host": "127.0.0.1",
+    "isolatedInMemorySqlite": true,
+    "remoteTargetUsed": false,
+    "simulatedMoneyOnly": true
+  },
+  "customer": {
+    "username": "dm4a291f957718659f",
+    "displayName": "Khách Mô Phỏng",
+    "recipient": "Trường Mây Tím Hư Cấu",
+    "amountVnd": 18810000,
+    "decision": {
+      "heading": "Tạm khóa chuyển tiền",
+      "responseText": "Tạm khóa chuyển tiền đến 22:41\n\nChuyển tiền\n\nTẠM BẢO VỆ TÀI KHOẢN\n\nTạm khóa chuyển tiền\n\nBạn đang chuyển một khoản trên 5 triệu đồng cho người nhận mới.\n\nLệnh chưa thực hiện · Số dư không thay đổi · Có thể thử lại sau 22:41 2/12/26.\n\nMã ca: 37f9ff2a-b715-4b46-9e1b-a64f8451273f\n\nVề trang chủ",
+      "indicatesCompleted": false,
+      "indicatesHardStop": true,
+      "indicatesVerification": false,
+      "balanceBefore": "19.800.000 ₫",
+      "balanceAfter": "19.800.000 ₫"
+    }
+  },
+  "analyst": {
+    "caseHeading": "Ca 37f9ff2a-b715-4b46-9e1b-a64f8451273f",
+    "badge": "165 điểm · Tạm khóa chuyển tiền",
+    "reasons": [
+      "CONTEXT_OR_BEHAVIOR · +60",
+      "NEW_CLIENT_NEW_PAYEE · +35",
+      "DRAIN_SINGLE · +25",
+      "NEW_CLIENT · +25",
+      "CREDENTIAL_CHANGE · +20"
+    ],
+    "timelineItems": [
+      "Bộ máy rủi ro chọn Tạm khóa chuyển tiền · 165 điểm · CONTEXT_OR_BEHAVIOR, NEW_CLIENT_NEW_PAYEE, DRAIN_SINGLE, NEW_CLIENT, CREDENTIAL_CHANGE\n\n22:26 2/12/26"
+    ]
+  },
+  "screenshots": [
+    "01-customer-welcome.png",
+    "02-customer-home.png",
+    "03-transfer-review.png",
+    "04-otp-confirmation.png",
+    "05-customer-decision.png",
+    "06-analyst-case-detail.png"
+  ],
+  "browserErrors": [],
+  "expectedUnauthenticatedSessionProbes": [
+    {
+      "text": "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+      "url": "http://127.0.0.1:36879/v2/me"
+    },
+    {
+      "text": "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+      "url": "http://127.0.0.1:36879/v2/me"
+    },
+    {
+      "text": "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+      "url": "http://127.0.0.1:36879/v2/me"
+    }
+  ]
+}

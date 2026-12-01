@@ -2,13 +2,15 @@
 
 Soạn 23:50 ngày 30/11/2026, nối tiếp [NANG-CAP.md](NANG-CAP.md). Mục tiêu: biến ví thử một màn hình thành một ứng dụng ngân hàng số mô phỏng đầy đủ (đăng ký, đăng nhập, tài khoản, chuyển tiền nội bộ, sao kê, danh bạ, nạp tiền thử, thông báo), để bước hỏi thêm của TechIn Bank diễn ra trong một bối cảnh trông và chạy như thật.
 
-> **Trạng thái 16:45 ngày 01/12 (mới nhất).** Giai đoạn 2 ([GIAI-DOAN-2.md](GIAI-DOAN-2.md)) đã xong, dự án đổi tên hẳn thành TechIn Bank, mã nguồn đã lên GitHub và ngân hàng số đã chạy công khai.
+> **Trạng thái triển khai lúc 16:45 ngày 01/12.** Giai đoạn 2 ([GIAI-DOAN-2.md](GIAI-DOAN-2.md)) đã xong, dự án đổi tên hẳn thành TechIn Bank, mã nguồn đã lên GitHub và ngân hàng số đã chạy công khai.
 >
 > - **Bản đã triển khai:** https://techin-bank-sandbox.minh-nguyen-5105.chatgpt.site (`/bank.html` cho khách hàng, `/console.html` cho chuyên viên, `/` là ví v1). Site riêng, cơ sở dữ liệu riêng, công khai không cần đăng nhập; bản dự phòng `nhip-an-bgk` không đổi. Đã áp migration `0000`–`0003`; đã đặt `BANK_SECRET`, `ANALYST_USERS=chuyenvien`, `ANALYST_INVITE`.
 > - **Mã nguồn:** `main`, `role/web`, `role/ai` trên https://github.com/mronion112/MOMO_CHALLENGE_2026, cùng một commit. GitHub Actions (`.github/workflows/ci.yml`) chạy mọi bộ kiểm; lần đẩy không tự kích hoạt trên kho này nên phải bấm chạy tay.
 > - **Đã kiểm:** mười bộ kiểm và 15 kịch bản tấn công, 4 lành tính qua trên máy và trên GitHub Actions; trên bản đã triển khai (xong lúc 18:27), 14 trong 15 kịch bản tấn công bị chặn hoặc gắn cờ, kịch bản 10 chưa chấm được, hai kịch bản lành tính L1 và L3 bị hỏi một lần do phép thử thiếu một ngày lịch sử (bảng ở [PHAT-HIEN-BAT-THUONG.md](PHAT-HIEN-BAT-THUONG.md) mục 5); 15 màn khách hàng ở 375 px giả lập Android; các nút đóng băng, gỡ hạn chế, thêm cảnh báo của chuyên viên; khóa và mở khóa khẩn cấp.
 > - **Chưa kiểm:** điện thoại thật và Safari; quét QR bằng camera; trả nợ khoản vay trên trình duyệt; cài lên màn hình chính; kịch bản 10 trên bản đã triển khai (cần phiên chuyên viên).
 > - **Còn lại:** đăng ký tài khoản chuyên viên trên bản đã triển khai; buổi tấn công thử của đội; B4 (thí điểm người thật); bốn tệp nộp.
+
+> **Cập nhật local sau mốc triển khai.** Workspace hiện có benchmark red-team 10.000 episode dùng `risk-engine-v2`, báo cáo tiếng Việt và giao diện cảnh báo khách hàng cho step-up/verify/hold/block. Full locked test: accuracy 74,99%, recall 49,94%; fraud-detection episode scope: 100% trên 1.086 episode, với exclusions được nêu rõ; transaction-level recall lần lượt là 37,48% và 50%. Demo UI local chặn lệnh takeover giả lập 18.810.000₫ và giữ số dư 19.800.000₫. Chi tiết ở [REPORT-BENCHMARK-2026-12-01.md](REPORT-BENCHMARK-2026-12-01.md) và [evaluation/results/README.md](evaluation/results/README.md). **Các thay đổi benchmark/UI này đã kiểm trong workspace local; trạng thái 16:45 phía trên không chứng minh chúng đã được đẩy lên hoặc triển khai.**
 
 > **Trạng thái 01:00 ngày 01/12 (bản ghi cũ, giữ để đối chiếu; khối mới nhất ở ngay trên).** Các gói A0–A7, A9 (phần kiểm thử), B1–B3, C0–C6 đã xong và nằm trên `main` (commit `54bdfb6`). Chưa làm: A8 (triển khai), B4 (thí điểm người thật), B5, C7 (kịch bản CDP và ảnh), bốn tệp nộp.
 >

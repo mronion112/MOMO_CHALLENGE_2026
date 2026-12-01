@@ -1,0 +1,21 @@
+# Index kết quả benchmark
+
+## Bản chuẩn để báo cáo hiện tại
+
+Dùng bộ artifact sinh lúc `2026-12-01T14:26:40Z`, seed `20261201`, engine `risk-engine-v2`:
+
+- [Markdown đầy đủ](benchmark-optimized-20261201/redteam-benchmark-20261201-20261201T142639466Z.md)
+- [CSV episode](benchmark-optimized-20261201/redteam-benchmark-20261201-20261201T142639466Z.csv)
+
+JSON chứa mọi split và quyết định từng episode (~56 MB) được tạo local, bỏ khỏi Git bằng `.gitignore` và có thể tái sinh bằng lệnh benchmark. JSONL 10.000 scenario (~21 MB) cũng được tái sinh; report và CSV là artifact nhẹ được lưu trên GitHub.
+- [Báo cáo tiếng Việt cho team](../../REPORT-BENCHMARK-2026-12-01.md)
+
+Kết quả để trích dẫn: toàn bộ locked test đạt accuracy 74,99%, recall 49,94%, F1 66,62%. Fraud-detection episode scope đạt 100% trên 1.086 episode; scope này loại 217 API-integrity case và 436 case thuộc các cặp matched không phân biệt được từ đầu vào quan sát. Transaction-level recall của toàn bộ test là 37,48%; của scope là 50%. Luôn ghi rõ phạm vi khi trích dẫn số 100%.
+
+## Các lần chạy trước
+
+- [Benchmark engine v1](benchmark-20261201/redteam-benchmark-20261201-20261201T133517397Z.md): baseline trước tối ưu, giữ để so sánh lịch sử.
+- [Benchmark engine v2 lần chạy trước](benchmark-optimized-20261201/redteam-benchmark-20261201-20261201T135946319Z.md): kết quả phân loại giống bản chuẩn; thời gian chạy/latency khác do đo ở lần chạy khác.
+- [Benchmark engine v2 lần chạy 14:06 UTC](benchmark-optimized-20261201/redteam-benchmark-20261201-20261201T140612243Z.md): chỉ số phân loại giống bản chuẩn; latency là phép đo riêng.
+
+Các file JSON/CSV/Markdown cũ được giữ nguyên làm bằng chứng từng lần chạy. Không dùng chúng thay cho artifact bản chuẩn phía trên.
