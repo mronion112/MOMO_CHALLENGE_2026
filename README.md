@@ -1,6 +1,6 @@
 # TechIn Bank
 
-[Mở ví thử và bàn chuyên viên](https://nhip-an-bgk.minh-nguyen-5105.chatgpt.site)
+[Mở ví thử và bàn chuyên viên](https://techin-bank-sandbox.minh-nguyen-5105.chatgpt.site/)
 
 [Mở TechIn Bank sandbox](https://techin-bank-sandbox.minh-nguyen-5105.chatgpt.site/bank.html) · [Trung tâm giám sát](https://techin-bank-sandbox.minh-nguyen-5105.chatgpt.site/console.html) · [Hướng dẫn buổi tấn công thử](TAN-CONG-THU.md)
 

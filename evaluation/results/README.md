@@ -14,7 +14,7 @@ Kết quả để trích dẫn: toàn bộ locked test đạt accuracy 74,99%, r
 
 ## Các lần chạy trước
 
-- [Benchmark engine v1](benchmark-20261201/redteam-benchmark-20261201-20261201T133517397Z.md): baseline trước tối ưu, giữ để so sánh lịch sử.
+- [Benchmark engine v1](benchmark-20261201/redteam-benchmark-20261201-20261201T133517397Z.md): baseline trước tối ưu, giữ để so sánh lịch sử. Lần chạy này dùng generator còn lỗi `claimedMs`, nên không so trực tiếp với v2; trên cùng generator hiện tại, v1 và v2 cho locked test giống hệt nhau (xem mục "Cải thiện đến từ đâu" trong [báo cáo](../../REPORT-BENCHMARK-2026-12-01.md)).
 - [Benchmark engine v2 lần chạy trước](benchmark-optimized-20261201/redteam-benchmark-20261201-20261201T135946319Z.md): kết quả phân loại giống bản chuẩn; thời gian chạy/latency khác do đo ở lần chạy khác.
 - [Benchmark engine v2 lần chạy 14:06 UTC](benchmark-optimized-20261201/redteam-benchmark-20261201-20261201T140612243Z.md): chỉ số phân loại giống bản chuẩn; latency là phép đo riêng.
 - [Benchmark engine v2 lần chạy 14:26 UTC](benchmark-optimized-20261201/redteam-benchmark-20261201-20261201T142639466Z.md): chỉ số phân loại giống bản chuẩn; latency là phép đo riêng.

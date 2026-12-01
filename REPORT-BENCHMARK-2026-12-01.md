@@ -47,6 +47,26 @@ Thay đổi engine v2:
 - `AMOUNT_VS_SELF` dùng 30 điểm và chỉ áp dụng khi lệnh trên 9× trung vị cá nhân, cao hơn mức tối đa đã ghi nhận và không vượt 20× trung vị.
 - Sửa generator telemetry: `claimedMs` không còn tự suy ra từ đồng hồ server; chỉ kịch bản có số đo client khai báo mới phát tín hiệu lệch.
 
+### Cải thiện đến từ đâu
+
+Lần chạy [engine v1 lưu trong repo](evaluation/results/benchmark-20261201/redteam-benchmark-20261201-20261201T133517397Z.md) (locked test FPR 47,82%, recall 70,54%) dùng generator còn lỗi `claimedMs` trên working tree chưa commit, nên không so trực tiếp được với v2. Chạy lại cả hai engine trên **cùng generator hiện tại**, cùng seed `20261201`, 10.000 episode:
+
+| Split | Engine v1 | Engine v2 |
+|---|---|---|
+| Locked test | TP 434 · FP 0 · TN 870 · FN 435 | **Giống hệt v1** |
+| Validation | 100% mọi chỉ số | 100% mọi chỉ số |
+| Development | Recall 94,84% · FPR 15,95% | Recall 100% · FPR 1,64% |
+
+Vì vậy mức giảm báo nhầm trên locked test (47,82% → 0%) và việc family `concurrent-confirm-idempotency` từ 82,49% về 0% là do **sửa generator**, không do trọng số mới. Trọng số v2 chỉ đổi kết quả của 4 family development, mỗi family ứng với một luật vừa chỉnh: `password-change-normal-transfer` và `pin-change-normal-transfer` (lành tính, 435/435 bị cảnh báo → 0), `multiple-active-sessions` (tấn công, 42/218 → 218/218), `unusual-personal-amount` (tấn công, 202/217 → 217/217). Locked test không có family nào chạm các luật này, nên **chưa có bằng chứng held-out rằng v2 tổng quát hóa tốt hơn v1**. Hai family tấn công trong fraud scope (`client-server-timing-inconsistency`, `low-and-slow-evasion`) đã đạt 100% với cả v1.
+
+Tái chạy v1 trên generator hiện tại:
+
+```bash
+git show 4a00390:risk/engine.js > risk/engine.js
+npm run benchmark:redteam -- --episodes 10000 --seed 20261201 --output-dir /tmp/bench-v1
+git checkout -- risk/engine.js
+```
+
 Các kết quả operational trong actionable scope: attack detection/escalation 100%, hard-stop (hold/block) 50%, benign intervention 0%, false alert 0 trên 1.000 giao dịch benign. Step-up/verify được tính là cảnh báo/thêm bước, không tính hard-stop.
 
 ## Kiểm tra Worker và latency

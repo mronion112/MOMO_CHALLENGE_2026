@@ -1,6 +1,6 @@
 # TechIn Bank Android · bàn giao tích hợp ngày 30/11/2026
 
-Anh em làm phần mô phỏng có thể dùng ngay package `vn.nhipan.trial`, Activity `.WalletActivity` và [schema v1](../contracts/android-journey-v1.json). Ví khởi tạo 20 triệu đồng thử. Mọi xử lý Android diễn ra trên thiết bị. [Ví web và bàn chuyên viên](https://nhip-an-bgk.minh-nguyen-5105.chatgpt.site) là đường dùng thử trực tuyến cho giám khảo. Giao dịch tạo trên Android hiện chỉ có trong phiên Android.
+Anh em làm phần mô phỏng có thể dùng ngay package `vn.nhipan.trial`, Activity `.WalletActivity` và [schema v1](../contracts/android-journey-v1.json). Ví khởi tạo 20 triệu đồng thử. Mọi xử lý Android diễn ra trên thiết bị. [Ví web và bàn chuyên viên](https://techin-bank-sandbox.minh-nguyen-5105.chatgpt.site/) là đường dùng thử trực tuyến cho giám khảo. Giao dịch tạo trên Android hiện chỉ có trong phiên Android.
 
 ## Handoff cho người tích hợp
 
