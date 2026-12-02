@@ -1,6 +1,6 @@
 # Báo cáo MVP chống giao dịch bất thường
 
-Ngày chạy: 01/12/2026 · Engine: `risk-engine-v3` (v3 chỉ đổi `MANY_SESSIONS` 30 → 20; locked test giống v2, dev recall 94,11%). Kiểm tra độ bền và lý do các số 100% là overfit theo kịch bản ở [REPORT-BENCHMARK-2026-12-01.md](REPORT-BENCHMARK-2026-12-01.md#cập-nhật-engine-v3-và-kiểm-tra-độ-bền).
+Ngày chạy: 01/12/2026 · Engine: `risk-engine-v3` (v3 chỉ đổi `MANY_SESSIONS` 30 → 20; locked test giống v2, dev recall 94,11%). Trên tập blind độc lập (kịch bản soạn không xem luật), engine hỏi 93,5% episode tấn công nhưng cũng 80,5% episode lành tính khó. Kiểm tra độ bền, tập blind và lý do các số 100% là overfit theo kịch bản ở [REPORT-BENCHMARK-2026-12-01.md](REPORT-BENCHMARK-2026-12-01.md#cập-nhật-engine-v3-và-kiểm-tra-độ-bền).
 
 ## Đã làm
 

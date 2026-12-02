@@ -37,7 +37,45 @@ Biên điểm: với v2, 9,3% episode có điểm cao nhất cách ngưỡng `st
 - **Trọng số sát ngưỡng:** `low-and-slow-evasion` và `unusual-personal-amount` được hỏi ở đúng 30–35 điểm; đổi mật khẩu/PIN rồi chuyển bình thường ở đúng 20, máy mới hợp lệ ở 25. Đổi 5–10 điểm là kết quả lật.
 - **Locked test mỏng:** fraud scope chỉ còn 2 family tấn công, cả hai đã đạt 100% với engine v1. Generator được sửa lỗi `claimedMs` sau khi đã thấy locked test báo nhầm 47,82%, nên split này không còn là hold-out nguyên vẹn. Validation đạt 100% với cả v1, v2 và v3, nên không giúp chọn engine.
 
-Cách trích dẫn: dùng bảng độ bền và locked test toàn bộ (recall 49,94%); chỉ gọi số 100% là "độ phủ luật trên kịch bản tổng hợp". Bước tiếp theo để có hold-out thật: thêm family do người không viết luật soạn, với khoảng giá trị trải qua cả hai phía ngưỡng.
+Cách trích dẫn: dùng bảng độ bền, locked test toàn bộ (recall 49,94%) và tập blind bên dưới; chỉ gọi số 100% là "độ phủ luật trên kịch bản tổng hợp".
+
+### Tập blind độc lập (02/12)
+
+16 family trong [evaluation/generators/blind-families.mjs](evaluation/generators/blind-families.mjs) do lane Codex business-02 soạn từ mô tả kiểu lừa đảo và hành vi khách hàng thông thường. Lane chỉ được cho danh sách trường dữ liệu, bị cấm mở luật, trọng số, kịch bản cũ, báo cáo và kết quả; log của lane cho thấy nó chỉ chạy một lệnh kiểm tra `AGENTS.md` và một lệnh tự kiểm tra tính nhất quán dữ liệu. Tập này nằm ngoài `all`, chạy bằng `--family blind` và xuất hiện ở cuối `npm run benchmark:robustness`. Kết quả dưới đây là lần chạy duy nhất trên `risk-engine-v3`; **engine không được chỉnh sau khi xem kết quả này**.
+
+| Mức | Tấn công bị hỏi hoặc dừng | Lành tính bị hỏi hoặc dừng |
+|---|---:|---:|
+| Episode (10.000 episode, 16 family) | 93,5% | **80,5%** |
+| Giao dịch | 66,8% | **49,2%** |
+
+Precision episode 53,7%; chỉ 1,9% episode cách ngưỡng dưới 10 điểm, nên kết quả không phụ thuộc vào việc chỉnh nhẹ trọng số.
+
+| Family | Nhãn | Episode bị hỏi hoặc dừng | Luật thường gặp nhất khi bị hỏi |
+|---|---|---:|---|
+| `blind-sim-otp-takeover` | tấn công | 100% | `NEW_CLIENT_NEW_PAYEE`, `NEW_CLIENT` |
+| `blind-scripted-micro-probes` | tấn công | 100% | `FAN_OUT`, `TELEMETRY_MISMATCH` |
+| `blind-coerced-loan-cashout` | tấn công | 97,3% | `CONTEXT_OR_BEHAVIOR` |
+| `blind-official-safe-account` | tấn công | 96,5% | `CONTEXT_OR_BEHAVIOR` |
+| `blind-remote-support-control` | tấn công | 96,3% | `CONTEXT_OR_BEHAVIOR` |
+| `blind-mule-forwarding-chain` | tấn công | 92,6% | `CONTEXT_OR_BEHAVIOR`, `PAYEE_REPORTED_MANY` |
+| `blind-loved-one-emergency` | tấn công | 89,8% | `CONTEXT_OR_BEHAVIOR` |
+| `blind-task-profit-reinvestment` | tấn công | 75,7% | `CONTEXT_OR_BEHAVIOR` |
+| `blind-first-rent-or-tuition` | lành tính | 100% | `CONTEXT_OR_BEHAVIOR`, `AMOUNT_VS_SELF_HIGH` |
+| `blind-shop-supplier-round` | lành tính | 99,7% | `CONTEXT_OR_BEHAVIOR` |
+| `blind-tet-family-gifts` | lành tính | 99,7% | `FAN_OUT`, `VELOCITY_HOUR`, `STRUCTURING_SPLIT` |
+| `blind-salary-day-payroll` | lành tính | 99,2% | `CONTEXT_OR_BEHAVIOR`, `VELOCITY_HOUR` |
+| `blind-replacement-phone` | lành tính | 80,6% | `NEW_CLIENT` |
+| `blind-breach-notice-password-change` | lành tính | 71,7% | `CONTEXT_OR_BEHAVIOR`, `NEW_CLIENT` |
+| `blind-legitimate-loan-purchase` | lành tính | 47,4% | `CONTEXT_OR_BEHAVIOR`, `AMOUNT_VS_SELF_HIGH` |
+| `blind-assisted-accessible-payment` | lành tính | 45,9% | `CONTEXT_OR_BEHAVIOR`, `DICTATED_PAYEE` |
+
+Điều tập blind cho thấy:
+
+- Khi kịch bản không được viết theo luật, engine **hỏi phần lớn mọi giao dịch lớn hoặc dồn dập**: tỷ lệ hỏi ở giao dịch tấn công (66,8%) chỉ cao hơn giao dịch lành tính (49,2%) khoảng 18 điểm phần trăm. Locked test báo FPR 0% vì các family lành tính ở đó được viết dưới ngưỡng.
+- `CONTEXT_OR_BEHAVIOR` (trên 5 triệu cho người nhận mới, hoặc k-NN hành vi) bắn ở hầu hết lượt hỏi của cả hai nhãn. Lừa đảo dẫn dụ bị bắt chủ yếu vì số tiền lớn, và thanh toán lớn hợp lệ bị hỏi vì cùng lý do đó.
+- `NEW_CLIENT` không tách được chiếm tài khoản với đổi điện thoại hợp lệ; `FAN_OUT`/`VELOCITY_HOUR`/`STRUCTURING_SPLIT` không tách được script dò tiền với trả lương hoặc lì xì Tết.
+
+Giới hạn: tập blind cũng là dữ liệu tổng hợp do một mô hình soạn, và các family lành tính được chọn có chủ đích là ca dễ nhầm, nên 80,5% là tỷ lệ báo nhầm trên **ca khó**, không phải trên toàn bộ khách hàng. Tập này nay đã được xem; lần chỉnh engine tiếp theo cần một tập blind mới để đo lại.
 
 ## Tóm tắt kết quả
 

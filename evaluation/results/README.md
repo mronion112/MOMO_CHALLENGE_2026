@@ -9,6 +9,8 @@ Dùng bộ artifact sinh lúc `2026-12-01T16:39:46Z`, seed `20261201`, engine `r
 
 Không trích các số 100% như hiệu quả tổng quát: chúng là độ phủ luật trên kịch bản tổng hợp (xem mục "Vì sao các số 100% là overfit theo kịch bản").
 
+Tập blind độc lập (16 family soạn không xem luật, chạy một lần trên v3): episode recall 93,5%, FPR 80,5% trên ca lành tính khó; mức giao dịch 66,8% tấn công và 49,2% lành tính bị hỏi. Chi tiết ở mục "Tập blind độc lập" của báo cáo; tái chạy bằng `npm run benchmark:robustness`.
+
 ## Bản v2 trước đó
 
 Sinh lúc `2026-12-01T14:37:41Z`, engine `risk-engine-v2`, revision `d3d7be7`:

@@ -66,3 +66,22 @@ for (const [name, options] of CONFIGS) {
   console.log(`| ${name} | ${cells.join(' | ')} | ${broken.join(', ') || '–'} |`);
 }
 console.log(`\nBiên điểm (mặc định): ${base.nearLine}/${base.total} episode (${pct(base.nearLine, base.total)}) có điểm cao nhất cách ngưỡng step_up (${STEP_UP}) dưới 10 điểm.`);
+
+// Blind hold-out: families written without access to the rules. Report it; never tune weights on it.
+const blind = {};
+let blindNear = 0, blindTotal = 0;
+for (const episode of generateEpisodes({ episodes, seed, family: 'blind' })) {
+  const { detected, max } = score(episode);
+  const f = blind[episode.scenarioFamily] ??= { label: episode.label, n: 0, flagged: 0 };
+  f.n++; if (detected) f.flagged++;
+  blindTotal++; if (Math.abs(max - STEP_UP) < 10) blindNear++;
+}
+const sum = label => Object.values(blind).filter(f => f.label === label).reduce((a, f) => [a[0] + f.flagged, a[1] + f.n], [0, 0]);
+const [tp, attacks] = sum('attack'), [fp, benign] = sum('benign');
+console.log(`\n### Blind hold-out (${Object.keys(blind).length} family, ${blindTotal} episode)\n`);
+console.log(`Recall ${pct(tp, attacks)} · FPR ${pct(fp, benign)} · precision ${pct(tp, tp + fp)} · ${pct(blindNear, blindTotal)} episode cách ngưỡng dưới 10 điểm.\n`);
+console.log('| Family | Nhãn | Bị hỏi hoặc dừng |');
+console.log('|---|---|---:|');
+for (const [id, f] of Object.entries(blind).sort((a, b) => a[1].label.localeCompare(b[1].label) || a[0].localeCompare(b[0]))) {
+  console.log(`| ${id} | ${f.label === 'attack' ? 'tấn công' : 'lành tính'} | ${pct(f.flagged, f.n)} |`);
+}

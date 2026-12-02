@@ -1,4 +1,5 @@
-import { createRng, deriveSeed, integer, shuffle } from './prng.mjs';
+import { choose, createRng, deriveSeed, integer, shuffle } from './prng.mjs';
+import { BLIND_FAMILIES } from './blind-families.mjs';
 
 const MINUTE = 60000;
 const HOUR = 60 * MINUTE;
@@ -270,6 +271,29 @@ export const ATTACK_FAMILY_COUNT = attacks.length;
 export const BENIGN_FAMILY_COUNT = benign.length;
 export const SCENARIO_FAMILIES = Object.freeze(allFamilies.map(({ builder, ...definition }) => Object.freeze(definition)));
 
+// Blind hold-out written by a separate lane that was not shown the risk rules (blind-families.mjs).
+// Kept out of 'all' so the canonical benchmark is unchanged; select it with --family blind.
+const BLIND_KEYS = new Set(['amount', 'balanceBefore', 'isNew', 'msDraftToConfirm', 'pinFailures', 'flagged', 'accountAgeMs',
+  'distinctSenders24h', 'reports', 'senderAgeMs', 'completedCount', 'medianAmount', 'maxAmount', 'msSinceInbound',
+  'lastInboundAmount', 'msSinceLoan', 'lastLoanAmount', 'out1h', 'out24h', 'sumOut1h', 'sumOut24h', 'newPayees24h',
+  'nearThreshold24h', 'sumToNewPayees24h', 'msSincePrevOut', 'cadenceCv', 'alerts1h', 'msSincePasswordChange',
+  'msSincePinChange', 'failedLogins24h', 'newClient', 'activeSessions', 'features', 'passive', 'claimedMs', 'elapsedMs']);
+const blindFamilies = BLIND_FAMILIES.map(definition => ({
+  id: definition.id, name: definition.name, label: definition.label, category: definition.category,
+  evaluationScope: 'fraud-detection', split: 'blind-test', splitGroup: definition.id,
+  builder: rng => {
+    const h = { int: (low, high) => integer(rng, low, high), pick: values => choose(rng, values), MINUTE, HOUR, DAY, MILLION };
+    const options = definition.build(rng, h);
+    if (!Array.isArray(options) || !options.length) throw new Error(`${definition.id} built no transactions.`);
+    for (const option of options) {
+      const unknown = Object.keys(option).filter(key => !BLIND_KEYS.has(key));
+      if (unknown.length) throw new Error(`${definition.id} uses unknown keys: ${unknown.join(', ')}`);
+    }
+    return options.map(option => tx(rng, option));
+  }
+}));
+export const BLIND_SCENARIO_FAMILIES = Object.freeze(blindFamilies.map(({ builder, ...definition }) => Object.freeze(definition)));
+
 const aliases = {
   all: () => true,
   benign: item => item.label === BENIGN,
@@ -287,11 +311,15 @@ export function selectFamilies(selector = 'all') {
   if (!tokens.length) throw new Error('At least one scenario family is required.');
   const selected = new Map();
   for (const token of tokens) {
+    if (token === 'blind') {
+      for (const item of blindFamilies) selected.set(item.id, item);
+      continue;
+    }
     if (aliases[token]) {
       for (const item of allFamilies.filter(aliases[token])) selected.set(item.id, item);
       continue;
     }
-    const match = allFamilies.find(item => item.id === token);
+    const match = [...allFamilies, ...blindFamilies].find(item => item.id === token);
     if (!match) throw new Error(`Unknown family "${token}". Use --help to list valid families.`);
     selected.set(match.id, match);
   }

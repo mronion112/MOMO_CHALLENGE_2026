@@ -34,3 +34,5 @@ jobs:
           node web/console/check.mjs
       - name: Red-team scenarios (in-process, virtual clock)
         run: node scripts/redteam.mjs
+      - name: Benchmark generators, robustness matrix and blind hold-out
+        run: node scripts/benchmark-robustness.mjs --episodes 2000
