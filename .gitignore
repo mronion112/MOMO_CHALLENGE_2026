@@ -9,3 +9,6 @@ evaluation/results/redteam-scenarios-*.jsonl*
 evaluation/results/benchmark-*/redteam-benchmark-*.json
 evaluation/results/benchmark-*/redteam-benchmark-*.csv
 evaluation/results/live-demo/
+
+# Submission files (the usage guide carries the judges' analyst password)
+nop-bai/

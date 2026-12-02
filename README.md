@@ -1,105 +1,138 @@
 # TechIn Bank
 
-[Mở ví thử và bàn chuyên viên](https://techin-bank-sandbox.minh-nguyen-5105.chatgpt.site/)
+Ngân hàng số sandbox có **một nhịp kiểm tra ngay trước khi tiền rời tài khoản**. Máy chủ chấm rủi ro từng lệnh chuyển bằng các dữ kiện do chính nó ghi nhận (sổ cái, phiên đăng nhập, thiết bị, lịch sử, báo cáo lừa đảo), rồi chọn một trong năm hành động: cho chuyển, thêm OTP, hỏi xác minh, giữ lệnh hoặc tạm khóa. Khách hàng thấy lý do bằng lời thường; chuyên viên thấy điểm, mã luật và dòng thời gian của từng ca trên Trung tâm giám sát.
 
-[Mở TechIn Bank sandbox](https://techin-bank-sandbox.minh-nguyen-5105.chatgpt.site/bank.html) · [Trung tâm giám sát](https://techin-bank-sandbox.minh-nguyen-5105.chatgpt.site/console.html) · [Hướng dẫn buổi tấn công thử](TAN-CONG-THU.md)
+Đội **HackWithUs** · MoMo Tech Contest 2026 · Chủ đề chính: Chống lừa đảo · Chủ đề bổ trợ: An ninh mạng. Mọi tiền, tài khoản và người nhận đều là dữ liệu mô phỏng.
 
-| Cần tìm | Ở đâu |
-|---|---|
-| Lược đồ cơ sở dữ liệu | [`drizzle/`](drizzle/): `0000_init` (ví v1), `0001_bank`, `0002_expiry`, `0003_phase2`, áp theo thứ tự trong `meta/_journal.json` |
-| Hợp đồng API | [`contracts/v1.md`](contracts/v1.md), [`contracts/v2.md`](contracts/v2.md) |
-| Backend | [`api/`](api/) (Worker chuẩn Fetch, D1), luật rủi ro ở [`risk/`](risk/) và [`api/v2/risk-facts.js`](api/v2/risk-facts.js) |
-| Giao diện | [`web/src/`](web/src/) (khách hàng), [`web/console/`](web/console/) (chuyên viên), [`web/styles/`](web/styles/) |
-| Kiểm thử và tấn công thử | [`scripts/`](scripts/), [`e2e/`](e2e/); GitHub Actions chạy toàn bộ ở [`.github/workflows/ci.yml`](.github/workflows/ci.yml) |
-| Kế hoạch và thiết kế | [KE-HOACH.md](KE-HOACH.md), [NGAN-HANG-SO.md](NGAN-HANG-SO.md), [GIAI-DOAN-2.md](GIAI-DOAN-2.md), [PHAT-HIEN-BAT-THUONG.md](PHAT-HIEN-BAT-THUONG.md) |
+## Dùng thử trực tuyến
 
-[Tải APK Android 0.2.1](https://github.com/giaminhh041223/nhip-an-android-downloads/releases/download/v0.2.1/TechIn-Bank-0.2.1.apk) · [Bản Android sáu bước, hợp đồng tích hợp và lịch làm việc tới 02/12](android/README.md)
+| Thành phần | Địa chỉ | Truy cập |
+|---|---|---|
+| Ứng dụng khách hàng | https://techin-bank-sandbox.minh-nguyen-5105.chatgpt.site/bank.html | Bấm **Dùng thử ngay**: tài khoản 20.000.000 ₫, PIN hiện trên màn hình, OTP hiện trong "Hộp OTP mô phỏng" |
+| Trung tâm giám sát | https://techin-bank-sandbox.minh-nguyen-5105.chatgpt.site/console.html | Tài khoản chuyên viên ghi trong tệp Hướng dẫn sử dụng (PDF) nộp cùng bài |
+| Ví thử 6 bước (v1) | https://techin-bank-sandbox.minh-nguyen-5105.chatgpt.site/ | Không cần tài khoản |
+| APK Android 0.2.1 | https://github.com/giaminhh041223/nhip-an-android-downloads/releases/download/v0.2.1/TechIn-Bank-0.2.1.apk | Android 6.0 trở lên, ký debug |
 
-Mỗi trình duyệt được cấp một ví riêng với 20.000.000 đồng mô phỏng. Chọn người nhận, nhập số tiền rồi xem lại. Chuyển 6.000.000 đồng cho người nhận mới sẽ yêu cầu kiểm tra thêm theo chính sách ngữ cảnh. Chọn dừng để giữ lệnh, sau đó mở bàn chuyên viên để tra cùng mã ca và so sánh ba chính sách. Ví dùng người nhận hư cấu. Tùy chọn ghi số đo thao tác mặc định tắt.
-
-## Thử ca tra hóa đơn trên điện thoại
-
-Bật đồng ý chia sẻ số tổng hợp, chọn **Học phí** và **2.000.000 ₫**, rồi chọn **Xem lại giao dịch**. Mở **Tra hóa đơn mẫu**, đối chiếu và quay lại để xác nhận. Ở **Bàn chuyên viên**, mở đúng mã ca để so ba chính sách. Khi muốn thử trường hợp rời ví, chuyển sang ứng dụng khác ngay ở bước xem lại rồi quay lại xác nhận. Ví chỉ thấy trang của mình mất hiển thị.
-
-Quyết định trên ví dùng mô hình k-NN bốn số đo và ngữ cảnh. Phương án theo bước chỉ chạy đối chiếu và dùng thêm các khoảng nghỉ khi nhập số tiền và xem lại. Nếu thiếu dữ liệu theo bước, cột thứ ba hiển thị lại kết quả hiện hành. [Hợp đồng đo và chấm điểm](contracts/phase.md)
-
-Trong phép thử trước khi sửa (chính sách v2), trên Chromium mô phỏng Pixel 7, giữ nguyên người nhận mới và số tiền 2 triệu đồng, hai lượt tra hóa đơn mẫu 15 và 240 giây đều hoàn tất. Khi mô phỏng sự kiện trang bị ẩn để tra ở ngoài, 15 giây cho tiếp tục, còn 240 giây khiến chính sách v2 hỏi nhầm. Phương án theo bước cho tiếp tục cả hai. Một phiên mô phỏng được hướng dẫn có cùng 240 giây ẩn cộng với hai khoảng nghỉ khi nhập số tiền và một khoảng nghỉ khi xem lại được cả hai chính sách đề nghị xác minh. Một phiên được hướng dẫn với các thao tác thông thường vẫn lọt qua. Đây là kiểm thử kỹ thuật dùng đồng hồ giả lập, chưa có người thử hoặc tỷ lệ hiệu quả thực tế.
-
-Bản web dành cho BGK chạy chính sách `illustrative-policy-v4:combined`. Với ngữ cảnh người nhận và số tiền, quyết định giữ nguyên như v3.1 và đồng bộ với APK 0.2.0; v4 thêm một luật: tài khoản nhận nằm trong danh sách cảnh báo mô phỏng thì luôn hỏi thêm. Khi người nhận mới và số tiền thuộc dải trung bình, việc rời ví chỉ dẫn đến xác minh nếu điểm thao tác vẫn vượt ngưỡng sau khi bỏ cả hai số đo rời ví. Kết quả theo khoảng nghỉ xuất hiện riêng trên bàn chuyên viên. Mỗi trình duyệt được cấp một phiên thử, không cần tài khoản.
-
-Để tái chạy ca public, dùng Python có thư viện `websockets` 16 và Chromium. Từ thư mục dự án, chạy `python scripts/public_invoice.py --chrome "<đường dẫn Chromium>" --url https://nhip-an-bgk.minh-nguyen-5105.chatgpt.site`. Bài thử mở một hồ sơ trình duyệt mới ở kích thước 412 × 915, chuyển sang tab hóa đơn mẫu trong 240 giây thực rồi kiểm tra quyết định, số dư và kết quả trên bàn chuyên viên. Bài thử cũng kiểm tra lệnh 6 triệu khi tắt đo thao tác.
-
-Lượt kiểm tra công khai ngày 30/11/2026 ghi nhận một lần rời ví. Trình duyệt đo 240.063 ms và ví gửi 240.066 ms. Giao dịch 2 triệu hoàn tất, số dư còn 18 triệu và bàn chuyên viên ghi “Cho tiếp tục”. Lệnh tiếp theo 6 triệu được giữ khi người thử tắt đo, số dư vẫn là 18 triệu. Đây là kết quả trên trình duyệt mô phỏng kích thước điện thoại.
+Mã nguồn: https://github.com/mronion112/MOMO_CHALLENGE_2026
 
 ## Chạy trên máy
 
-Dùng Node.js 24 và npm. Lần lượt chạy:
+Yêu cầu: **Node.js 24** và npm. Không cần cơ sở dữ liệu ngoài; máy chủ phát triển dùng SQLite trong bộ nhớ (`node:sqlite`).
 
 ```sh
 npm ci
 npm run build
-node risk/test.mjs
-node evaluation/phase.mjs
-node scripts/smoke.mjs
 node scripts/dev.mjs
 ```
 
-Mở `http://127.0.0.1:8787`. Máy chủ phát triển dùng SQLite trong bộ nhớ. Bản trực tuyến đóng gói giao diện và Worker vào một mô-đun, lưu trạng thái bằng D1. Lược đồ và migration ở `drizzle/`. Hợp đồng API, cookie phiên và khóa chống lặp nằm trong [hợp đồng v1](contracts/v1.md).
+- Mở http://localhost:8787/bank.html (khách hàng) và http://localhost:8787/console.html (chuyên viên).
+- Khi khởi động, máy chủ in **mã mời chuyên viên**. Ở `/console.html`, chọn đăng ký với tên `chuyenvien`, nhập mã mời và tự đặt mật khẩu.
+- Dữ liệu mất khi tắt máy chủ. Đặt `PORT` để đổi cổng.
 
-## Red-team benchmark cục bộ
+Kiểm thử (GitHub Actions chạy đúng danh sách này ở [.github/workflows/ci.yml](.github/workflows/ci.yml)):
 
-Generator và benchmark dùng scenario tổng hợp, seed cố định, không gọi dịch vụ bên ngoài. Benchmark mặc định tạo 10.000 episode và chấm trực tiếp engine hiện tại; verify/step_up là hành động phát hiện hoặc yêu cầu thêm bước, còn hold/block mới được tính là chặn cứng. Hướng dẫn và phương pháp đo ở [evaluation/redteam-benchmark.md](evaluation/redteam-benchmark.md).
+```sh
+node scripts/smoke.mjs && node risk/test.mjs && node risk/engine.test.mjs && node android/qa/check.mjs
+node scripts/schema-check.mjs && node scripts/smoke-v2.mjs && node scripts/http-check.mjs
+node e2e/bank-api.mjs && node e2e/bank-passive.mjs && node web/console/check.mjs
+node scripts/redteam.mjs && node scripts/benchmark-robustness.mjs --episodes 2000
+```
 
-Lệnh chạy:
+Đánh giá và demo:
 
-    node scripts/redteam-batch.mjs --episodes 10000 --seed 20261201
-    node scripts/benchmark-redteam.mjs --episodes 10000 --seed 20261201 --api-integration
-    node e2e/redteam-live-demo.mjs --scenario account-takeover --headed --keep-open
+```sh
+npm run benchmark:redteam -- --episodes 10000 --seed 20261201 --api-integration   # 10.000 episode, chấm engine và Worker local
+npm run benchmark:robustness                                                       # độ bền + tập blind độc lập
+npm run demo:redteam -- --scenario account-takeover --headed                       # demo trên giao diện thật (cần Chrome/Edge/Chromium; đặt BROWSER_PATH nếu không tự tìm thấy)
+```
 
-Có thể thay family bằng automation, account-takeover, benign, hoặc một ID kịch bản; điều chỉnh users, beneficiaries, intensity, time-scale, device-state, session-state. Demo mở hai tab UI thật, dùng SQLite bộ nhớ mới, và lưu ảnh cùng demo-evidence.json dưới evaluation/results/live-demo/. Chọn trình duyệt bằng BROWSER_PATH nếu không dò được Chromium, Chrome hoặc Edge tự động. Ví dụ demo: scenario normal (benign cũng được chấp nhận) và false-positive.
+APK: cài Android SDK Platform 35 và Build Tools 34, đặt `ANDROID_HOME`, rồi chạy `gradlew assembleDebug` trong `android/` (Windows: `.\gradlew.bat assembleDebug`).
 
-Kết quả lần chạy tối ưu ngày 01/12/2026, giới hạn benchmark và ảnh UI takeover ở [báo cáo benchmark MVP](REPORT-BENCHMARK-2026-12-01.md); [index JSON/CSV/Markdown theo lần chạy](evaluation/results/README.md) chỉ rõ artifact chuẩn và các lần chạy lịch sử. Hướng dẫn phương pháp ở [evaluation/redteam-benchmark.md](evaluation/redteam-benchmark.md).
+### Triển khai
 
-## Ngân hàng số sandbox
-
-Giao diện `/bank.html` đã nối API v2 thật: đăng ký/khách/đăng nhập, sao kê, chuyển tiền PIN/OTP, danh bạ, thông báo, vay, hóa đơn, khóa khẩn cấp và báo lừa đảo. Chuyên viên dùng ứng dụng riêng ở `/console.html`. Dùng **Node.js 24**, chạy `npm ci`, `npm run build`, rồi `node scripts/dev.mjs`. Mở `http://localhost:8787/bank.html` hoặc `http://127.0.0.1:8787/bank.html`. DB nằm trong bộ nhớ và mất khi tắt máy chủ. Dev in tên chuyên viên mẫu `chuyenvien`; đăng ký tên đó ở `/console.html` kèm mã mời mà dev in ra lúc khởi động. OTP mô phỏng nằm trong hộp thư của chính người gửi. [Hợp đồng v2](contracts/v2.md)
+Build tạo một mô-đun Worker chuẩn Fetch ở `dist/server/index.js`, đóng gói cả giao diện. Cần D1 binding `DB`, áp migration theo thứ tự `drizzle/0000_init.sql` → `0001_bank.sql` → `0002_expiry.sql` → `0003_phase2.sql`, phục vụ qua HTTPS cùng một origin.
 
 | Biến môi trường | Ý nghĩa |
 |---|---|
-| `BANK_SECRET` | Khóa ngẫu nhiên mật mã dài ít nhất 32 ký tự, bảo vệ đối chiếu retry và tái sinh OTP. Dev tự sinh nếu thiếu. DB lâu dài phải dùng secret ổn định, không lưu trong mã nguồn/log; chưa có keyring để xoay khóa. |
-| `PBKDF2_ITERATIONS` | Số vòng băm password/PIN, mặc định `100000`; xác thực đúng sẽ cập nhật hash theo cấu hình. |
-| `ANALYST_USERS` | Danh sách username chuyên viên, ngăn bằng dấu phẩy, không phân biệt hoa/thường. Dev mặc định `chuyenvien`; triển khai phải chỉ định các tài khoản do đội kiểm soát. |
-| `ANALYST_INVITE` | Mã mời bắt buộc khi đăng ký một tên nằm trong `ANALYST_USERS`. Chưa đặt thì không ai đăng ký được chuyên viên. Dev tự sinh và in ra lúc khởi động. |
+| `BANK_SECRET` | Khóa ngẫu nhiên ≥ 32 ký tự cho HMAC của OTP và khóa chống lặp. Giữ cố định suốt vòng đời DB. |
+| `ANALYST_USERS` | Tên đăng nhập là chuyên viên, ngăn bằng dấu phẩy. |
+| `ANALYST_INVITE` | Mã mời bắt buộc khi đăng ký tên chuyên viên; chưa đặt thì không ai đăng ký được. |
+| `PBKDF2_ITERATIONS` | Số vòng băm mật khẩu và PIN, mặc định 100.000. |
 
-Password/PIN dùng PBKDF2-HMAC-SHA256, salt ngẫu nhiên 16 byte. Mặc định **100.000 vòng, dưới khuyến nghị 600.000 vòng của [OWASP](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html#pbkdf2)**: sandbox ưu tiên độ trễ và ngân sách CPU khi thử đông người, trong khi chưa có benchmark trên nền tảng triển khai. Đây là đánh đổi của bản thử; trước triển khai cần đo bằng `node scripts/bench-hash.mjs` và trên Worker thực, rồi cấu hình số vòng/ngân sách CPU phù hợp. Không suy CPU Worker từ phép đo máy cá nhân.
+## Công nghệ
 
-Chạy kiểm thử sau mỗi thay đổi (HTTP check tự mở cổng trống và đóng máy chủ):
+| Lớp | Công nghệ |
+|---|---|
+| Giao diện khách hàng và chuyên viên | HTML, CSS, JavaScript ES module thuần, không framework; cài được lên màn hình chính (web manifest, icon PNG sinh lúc build) |
+| Backend | Worker chuẩn Fetch API, cơ sở dữ liệu D1 (SQLite), SQL thuần; migration SQL trong `drizzle/` |
+| Bộ máy rủi ro | JavaScript thuần: bảng điểm 32 luật có mã lý do + k-NN 4 đặc trưng thao tác (`risk/`) |
+| Bảo mật | PBKDF2-HMAC-SHA256 (salt 16 byte) cho mật khẩu/PIN, OTP sinh và kiểm bằng HMAC, khóa chống lặp (Idempotency-Key), cookie HttpOnly/SameSite=Lax/Secure, phân vai chuyên viên bằng mã mời, hạn mức tần suất, nhật ký kiểm toán |
+| Phát triển và kiểm thử | Node.js 24, `node:sqlite`, esbuild, `node:assert`, điều khiển Chrome/Edge qua DevTools Protocol, GitHub Actions |
+| Android | Java, Android SDK (minSdk 23, targetSdk 34), Gradle 8.9 |
+| Đánh giá offline | Python 3 với NumPy, SciPy, scikit-learn |
+| Hosting | OpenAI Sites (Worker + D1) |
 
-```sh
-npm run build
-node scripts/smoke.mjs
-node risk/test.mjs
-node risk/engine.test.mjs
-node scripts/schema-check.mjs
-node scripts/smoke-v2.mjs
-node scripts/http-check.mjs
-node e2e/bank-api.mjs
-node e2e/bank-passive.mjs
-node web/console/check.mjs
-node android/qa/check.mjs
-node scripts/redteam.mjs
-```
+## Cấu trúc mã nguồn
 
-`node scripts/redteam.mjs` dùng DB riêng và đồng hồ ảo để chạy 15 ca tấn công, 4 ca lành tính. Để đánh qua HTTP: giữ dev server chạy ở cửa sổ khác rồi dùng `node scripts/redteam.mjs --url http://127.0.0.1:8787`; thay URL bằng origin sandbox của đội khi thử triển khai. Chế độ `--url` tạo dữ liệu trên máy chủ đích, chờ thời gian thực nên mất vài phút; `--only 4,6` chọn ca. Chỉ chạy trên sandbox được phép thử.
+| Thư mục | Nội dung |
+|---|---|
+| `api/` | Worker: `worker.js` (định tuyến, phục vụ giao diện), `v2/` (đăng ký, phiên, chuyển tiền, OTP, danh bạ, vay, hóa đơn, báo cáo, Trung tâm giám sát), `v2/risk-facts.js` (gom dữ kiện rủi ro) |
+| `risk/` | `engine.js` (bảng điểm, thang hành động), `index.js` và `model.js` (k-NN và chính sách hành vi), kiểm thử |
+| `web/` | `bank.html` + `src/` (ứng dụng khách hàng), `console.html` + `console/` (Trung tâm giám sát), `index.html` + `app.js` (ví thử v1), `styles/` |
+| `drizzle/` | Lược đồ và migration SQL |
+| `contracts/` | Hợp đồng API v1, v2 và hợp đồng tích hợp Android |
+| `android/` | Ví thử Android 6 bước và bộ QA |
+| `scripts/`, `e2e/` | Build, máy chủ phát triển, smoke test, kiểm thử API/giao diện, tấn công thử (15 kịch bản tấn công, 4 lành tính), benchmark |
+| `evaluation/` | Bộ sinh kịch bản, tập blind độc lập, đo độ bền, thí nghiệm dữ liệu công khai, kết quả |
 
-Khi triển khai: build lại `dist/server/index.js`, gắn D1 binding `DB`, áp migration theo thứ tự `0000_init.sql` → `0001_bank.sql` → `0002_expiry.sql` → `0003_phase2.sql` (DB đã có các bản trước chỉ áp bản còn thiếu), đặt `BANK_SECRET`, `ANALYST_USERS`, `ANALYST_INVITE` và phục vụ cùng origin qua HTTPS. Giữ riêng hai `Set-Cookie`, không cache JSON v2; cookie dùng HttpOnly/SameSite=Lax/Path=/ và Secure trên HTTPS. Dùng IP từ proxy tin cậy cho hạn mức; dev chỉ nghe loopback. Cấp trước tài khoản chuyên viên được bảo vệ trước khi mở đăng ký công khai: allowlist username tự nó không ngăn người khác đăng ký chiếm tên. Bản đang chạy: https://techin-bank-sandbox.minh-nguyen-5105.chatgpt.site, triển khai ngày 01/12 thành một site riêng; địa chỉ `nhip-an-bgk` của ví v1 không đổi.
+Tài liệu thiết kế và đánh giá: [PHAT-HIEN-BAT-THUONG.md](PHAT-HIEN-BAT-THUONG.md) (bảng luật, dữ kiện, giới hạn), [REPORT-BENCHMARK-2026-12-01.md](REPORT-BENCHMARK-2026-12-01.md) (benchmark, độ bền, tập blind), [NGAN-HANG-SO.md](NGAN-HANG-SO.md) và [GIAI-DOAN-2.md](GIAI-DOAN-2.md) (kiến trúc ngân hàng số), [TAN-CONG-THU.md](TAN-CONG-THU.md) (hướng dẫn tấn công thử), [KHAO-SAT-QUOC-TE.md](KHAO-SAT-QUOC-TE.md) (nguồn nghiên cứu). Tài liệu quy trình của đội: [KE-HOACH.md](KE-HOACH.md), [CHAY-3-CLI.md](CHAY-3-CLI.md), `vai/`, `bat-dau.ps1`.
 
-Mỗi lần tạo phiên mới, một batch dọn phiên/khách/OTP hết hạn và bản ghi chống lặp, giới hạn tần suất quá 24 giờ. Xóa danh tính, PIN, danh bạ, thông báo, audit riêng và lệnh chưa ghi sổ có thể xóa của khách; tài khoản cần cho lịch sử đối ứng chuyển sang chủ hệ thống vô danh, đóng băng và không thể đăng nhập. Giữ nguyên cả hai vế sổ cái cùng audit của tài khoản còn sống. Lookup vẫn xác nhận tên khi nhập đúng số tài khoản; lookup/tạo lệnh/lưu người nhận dùng chung hạn mức 30 lượt/phút/người để giảm dò số, không cam kết che sự tồn tại của số hợp lệ.
+## Kết quả đánh giá
 
-## Dữ liệu và công cụ
+Toàn bộ là dữ liệu tổng hợp; chưa có người thử hoặc dữ liệu gian lận thật.
 
-Đã đánh giá offline nhịp gõ trên dữ liệu smartphone công khai của 110 người, với 64 người dành riêng cho test. Các mô hình chỉ dùng nhịp gõ đầu phiên có AUROC 0,492–0,500 để phân biệt hai điều kiện gõ trên nhóm này. Đây là thí nghiệm riêng về áp lực thời gian. [Khảo sát, kết quả và cách chạy lại](evaluation/public-data-survey.md)
+| Phép đo | Kết quả |
+|---|---|
+| Benchmark 10.000 episode, 46 family, chia dev / validation / locked theo family | Locked test toàn bộ: precision 100%, recall 49,94%, báo nhầm 0%. Các số 100% trong phạm vi rút gọn chỉ phản ánh độ phủ luật trên kịch bản do chính đội viết |
+| Tập blind độc lập: 16 family do một lane AI soạn không được xem luật | Hỏi hoặc dừng 93,5% episode tấn công và 80,5% episode lành tính khó; ở mức giao dịch là 66,8% và 49,2% |
+| Kiểm tra Worker local | 4/4: chiếm tài khoản bị chặn, giao dịch thường hoàn tất, retry và xác nhận đồng thời chỉ trừ tiền một lần |
+| Độ trễ (máy local) | Engine p95 < 0,1 ms; Worker HTTP p95 khoảng 25–76 ms |
 
-Mô hình k-NN so bốn đặc trưng với các phiên minh họa do đội xây dựng. Bộ tham chiếu hiện có 12 dòng tổng hợp và 0 người tham gia nghiên cứu. Các kiểm thử kỹ thuật xác nhận luồng ra quyết định và trạng thái ví. Đánh giá khả năng phát hiện lừa đảo thực tế cần bộ dữ liệu và người thử độc lập.
+Kết quả tập blind cho thấy luật theo ngưỡng số tiền và thiết bị lạ chưa tách được lừa đảo với thanh toán lớn hợp lệ. Chi tiết, lệnh chạy lại và giới hạn ở [REPORT-BENCHMARK-2026-12-01.md](REPORT-BENCHMARK-2026-12-01.md).
 
-Giao diện dùng HTML, CSS và JavaScript. Backend dùng chuẩn Fetch của Cloudflare Workers, D1 và SQL. Công cụ build dùng esbuild (MIT), runtime phát triển dùng Node.js và SQLite. Phiên bản phụ thuộc nằm trong `package-lock.json`. Đội dùng Codex CLI Business cho đặc tả, mô hình, giao diện, backend và kiểm thử, cùng Codex desktop để điều phối và xuất bản qua Sites. [Nguồn nghiên cứu tham khảo](KHAO-SAT-QUOC-TE.md)
+## Tài sản có sẵn
+
+| Tài sản | Nguồn | Cách dùng |
+|---|---|---|
+| Bộ dữ liệu gõ phím CALM/STRESS của Sağbaş và cộng sự (110 người) | https://github.com/arifsagbas/stress_detection_dataset | Chỉ dùng offline trong `evaluation/public_pressure.py`; không đưa bản ghi gốc vào sản phẩm. Kho công khai chưa ghi giấy phép dữ liệu riêng |
+| Tài liệu nghiên cứu và báo cáo công khai (EBA–ECB, Bộ Công an, MoMo, Adyen, Stripe, Lund/Trustly, Nottingham CeDEx…) | Liệt kê có liên kết trong [KHAO-SAT-QUOC-TE.md](KHAO-SAT-QUOC-TE.md) và [KE-HOACH.md](KE-HOACH.md) | Tham khảo khi thiết kế; không sao chép mã hay dữ liệu |
+
+Không dùng ảnh, phông chữ, biểu tượng hay mẫu giao diện bên ngoài: biểu tượng là nét SVG tự vẽ trong `web/src/icons.js`, icon PNG sinh bằng mã trong `scripts/build.mjs`, ảnh QR hóa đơn của Android tạo từ chuỗi thử trong schema, phông chữ là phông hệ thống. Tên người, số tài khoản và người nhận đều hư cấu.
+
+## Thư viện mã nguồn mở
+
+| Thư viện | Giấy phép | Dùng ở |
+|---|---|---|
+| esbuild 0.28.2 (và gói nhị phân `@esbuild/*` theo nền tảng) | MIT | Đóng gói giao diện và Worker (`scripts/build.mjs`); phụ thuộc npm duy nhất |
+| Node.js 24 (gồm `node:sqlite`) | MIT | Máy chủ phát triển, kiểm thử, benchmark |
+| Gradle 8.9 và Android Gradle Plugin 8.7.3 | Apache 2.0 | Build APK |
+| NumPy, SciPy, scikit-learn | BSD-3-Clause | Thí nghiệm dữ liệu công khai (offline) |
+| websockets | BSD-3-Clause | Kiểm thử công khai qua DevTools Protocol (`scripts/public_invoice.py`) |
+
+Ứng dụng web và Worker không có thư viện chạy kèm (runtime dependency).
+
+## Công cụ AI đã dùng
+
+| Công cụ | Việc đã làm |
+|---|---|
+| OpenAI Codex (CLI gói Business và ứng dụng desktop) | Viết đặc tả, backend, giao diện, kiểm thử, benchmark và tập blind theo từng lane; xuất bản lên OpenAI Sites qua plugin Sites |
+| Anthropic Claude Code (ứng dụng Claude desktop, mô hình Claude Fable và Claude Opus) | Điều phối các lane, review mã, bộ máy rủi ro, phân tích benchmark và độ bền, sửa lỗi, build APK, tài liệu nộp bài |
+
+Sản phẩm không gọi mô hình AI nào lúc chạy: mọi quyết định do bảng điểm luật và k-NN trong `risk/` đưa ra. Mọi thay đổi do AI tạo được đội rà soát và chạy kiểm thử trước khi đưa lên `main`.
+
+## Giới hạn
+
+- Trọng số luật đặt tay, chưa được hiệu chỉnh trên dữ liệu có nhãn thật; tập blind cho thấy tỷ lệ báo nhầm cao ở các ca lành tính khó.
+- Lừa đảo dẫn dụ trên máy quen với số tiền vừa phải là điểm mù khi chỉ nhìn phía người gửi.
+- OTP là mô phỏng và hiện ngay trong ứng dụng; không gửi SMS.
+- PBKDF2 mặc định 100.000 vòng, thấp hơn khuyến nghị 600.000 vòng của OWASP, để giữ độ trễ của sandbox.

@@ -33,7 +33,7 @@ Biên điểm: với v2, 9,3% episode có điểm cao nhất cách ngưỡng `st
 ### Vì sao các số 100% là overfit theo kịch bản
 
 - **Mỗi family hoặc bị phát hiện 100%, hoặc 0%.** Không family nào nằm giữa, vì khoảng giá trị của generator nằm gọn một phía ngưỡng (ví dụ `cadenceCv: 0.015` với ngưỡng 0,05; `msDraftToConfirm` 150–350 ms với ngưỡng 400 ms).
-- **14 trên 31 luật chỉ do đúng một family kích hoạt**, như `MANY_SESSIONS`, `SPEED_SCRIPTED`, `LOAN_THEN_OUT`, `PAYEE_FAN_IN`. Family và luật được viết cho nhau; điểm 100% đo độ phủ của luật trên kịch bản, không đo khả năng tổng quát.
+- **13 trên 32 luật của bảng điểm chỉ do đúng một family kích hoạt**, như `MANY_SESSIONS`, `SPEED_SCRIPTED`, `LOAN_THEN_OUT`, `PAYEE_FAN_IN`. Family và luật được viết cho nhau; điểm 100% đo độ phủ của luật trên kịch bản, không đo khả năng tổng quát.
 - **Trọng số sát ngưỡng:** `low-and-slow-evasion` và `unusual-personal-amount` được hỏi ở đúng 30–35 điểm; đổi mật khẩu/PIN rồi chuyển bình thường ở đúng 20, máy mới hợp lệ ở 25. Đổi 5–10 điểm là kết quả lật.
 - **Locked test mỏng:** fraud scope chỉ còn 2 family tấn công, cả hai đã đạt 100% với engine v1. Generator được sửa lỗi `claimedMs` sau khi đã thấy locked test báo nhầm 47,82%, nên split này không còn là hold-out nguyên vẹn. Validation đạt 100% với cả v1, v2 và v3, nên không giúp chọn engine.
 
